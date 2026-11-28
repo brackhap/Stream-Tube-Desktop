@@ -15,18 +15,24 @@ pub struct PipView {
 }
 
 pub fn handle(cx: &App) -> Option<AnyWindowHandle> {
-    cx.try_global::<PipWindow>().and_then(|p| p.0.as_ref().map(|(handle, _)| *handle))
+    cx.try_global::<PipWindow>()
+        .and_then(|p| p.0.as_ref().map(|(handle, _)| *handle))
 }
 
 pub(crate) fn owner(cx: &App) -> Option<Entity<Player>> {
-    cx.try_global::<PipWindow>().and_then(|p| p.0.as_ref().map(|(_, player)| player.clone()))
+    cx.try_global::<PipWindow>()
+        .and_then(|p| p.0.as_ref().map(|(_, player)| player.clone()))
 }
 
 pub fn open(cx: &mut App) {
     let active = player(cx);
     if let Some(h) = handle(cx) {
         if owner(cx).as_ref() == Some(&active) {
-            if h.update(cx, |_, window, _| window.activate_window()).is_ok() { return; }
+            if h.update(cx, |_, window, _| window.activate_window())
+                .is_ok()
+            {
+                return;
+            }
         } else {
             let _ = h.update(cx, |_, window, cx| close(window, cx));
         }
@@ -62,7 +68,11 @@ pub fn open(cx: &mut App) {
         });
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
-        cx.new(|_| PipView { view, player: pl, focus })
+        cx.new(|_| PipView {
+            view,
+            player: pl,
+            focus,
+        })
     });
     match res {
         Ok((h, _)) => {
@@ -225,7 +235,10 @@ impl PipView {
                 ("m", false) => pl.toggle_mute(),
                 ("," | "." | "=", true) | ("<" | ">" | "-" | "+", _) => {
                     pl.step_speed(matches!(key, "." | "=" | ">" | "+"));
-                    crate::ui::toast(cx, crate::i18n::tf!("Speed {0}x", format_args!("{:.2}", pl.speed)));
+                    crate::ui::toast(
+                        cx,
+                        crate::i18n::tf!("Speed {0}x", format_args!("{:.2}", pl.speed)),
+                    );
                 }
                 _ => return false,
             }
@@ -245,7 +258,10 @@ impl Render for PipView {
             .group("pip")
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::on_key))
-            .on_mouse_down(MouseButton::Left, cx.listener(|this, _, window, cx| window.focus(&this.focus, cx)))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, window, cx| window.focus(&this.focus, cx)),
+            )
             .relative()
             .size_full()
             .bg(black())

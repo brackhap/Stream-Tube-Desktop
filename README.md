@@ -202,18 +202,24 @@ sudo dnf install mpv-libs     # Fedora
 sudo pacman -S mpv            # Arch
 ```
 
-**macOS (Apple Silicon), unofficial.** Releases may include a
-`StreamTube-<version>-macos-arm64-UNOFFICIAL.zip`. It is built from the
-[`community/macos-apple-silicon`](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/tree/community/macos-apple-silicon)
-branch, contributed by [William Wessex](https://github.com/wwessex). I don't have a
-Mac, so keeping that branch up to date and packaging it is done with the help of AI.
-It is **not tested on a real Mac by the maintainer** and isn't supported: use it at
-your own risk.
-It needs `brew install mpv`, and since it isn't notarised, macOS will warn before
-opening it.
+**macOS (Apple Silicon + Intel).** This fork ports Stream Tube to macOS.
+Build a `StreamTube.app` (+ optional DMG) on a Mac:
+
+```sh
+brew install mpv                 # libmpv
+brew install ffmpeg yt-dlp       # optional: downloads + higher quality
+scripts/package-macos.sh --dmg   # -> dist/StreamTube.app, ad-hoc signed
+```
+
+The app bundles `libmpv.2.dylib` in `Contents/Frameworks`; run `brew install mpv`
+and `cargo run --release` to run unbundled. Ad-hoc-signed builds aren't notarised, so
+macOS warns before opening; a Developer-ID + notarised build removes that. See
+[docs/MACOS_PORT.md](docs/MACOS_PORT.md). (Upstream also ships an unofficial
+community macOS branch.)
 
 Downloads above 360p need yt-dlp and FFmpeg. The app offers to fetch both the first
 time you need them, on Windows and Linux, or get them any time from *Settings → Downloads*.
+On macOS, install FFmpeg and yt-dlp with `brew install ffmpeg yt-dlp` (no upstream macOS FFmpeg asset to fetch).
 You can also install them with your package manager instead.
 
 ### Verifying a download
@@ -290,7 +296,7 @@ src/
 
 - YouTube sometimes answers with "Sign in to confirm you're not a bot". Signing in
   inside the app avoids it; otherwise updating yt-dlp usually fixes it.
-- Windows is the main platform. The Linux build is new and less tested; macOS isn't built yet.
+- Windows is the main platform. The Linux build is new and less tested; macOS is supported by this fork (ad-hoc signed; not notarised).
 
 ## Contributing
 

@@ -24,6 +24,9 @@ struct IdleState {
     guard: Option<InhibitorGuard>,
     #[cfg(target_os = "linux")]
     failed: bool,
+    /// macOS: retained NSActivity token (as usize to stay Send) holding display/system sleep off.
+    #[cfg(target_os = "macos")]
+    activity: Option<usize>,
 }
 
 /// App-global playback inhibition state.
@@ -109,8 +112,46 @@ fn raw_surface(window: &Window) -> Option<RawSurface> {
     }
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
 fn apply(_: &mut IdleState) {}
+
+/// macOS: hold an NSActivity preventing idle display + system sleep while playing.
+#[cfg(target_os = "macos")]
+fn apply(s: &mut IdleState) {
+    use objc2::runtime::AnyObject;
+    const NS_ACTIVITY_IDLE_DISPLAY_SLEEP_DISABLED: u64 = 1 << 9;
+    const NS_ACTIVITY_IDLE_SYSTEM_SLEEP_DISABLED: u64 = 1 << 20;
+    // SAFETY: NSProcessInfo/NSString are main-thread-safe here; we retain the token.
+    unsafe {
+        if s.playing && s.activity.is_none() {
+            let info_cls = objc2::class!(NSProcessInfo);
+            let string_cls = objc2::class!(NSString);
+            let info: *mut AnyObject = objc2::msg_send![info_cls, processInfo];
+            let reason_cstr = std::ffi::CString::new("Stream Tube is playing video").unwrap();
+            let reason: *mut AnyObject = objc2::msg_send![string_cls, alloc];
+            let reason: *mut AnyObject =
+                objc2::msg_send![reason, initWithUTF8String: reason_cstr.as_ptr()];
+            let token: *mut AnyObject = objc2::msg_send![
+                info,
+                beginActivityWithOptions: (NS_ACTIVITY_IDLE_DISPLAY_SLEEP_DISABLED | NS_ACTIVITY_IDLE_SYSTEM_SLEEP_DISABLED) as u64,
+                reason: reason,
+            ];
+            let _: () = objc2::msg_send![reason, release];
+            if !token.is_null() {
+                let _: *mut AnyObject = objc2::msg_send![token, retain];
+                s.activity = Some(token as usize);
+            }
+        } else if !s.playing
+            && let Some(token) = s.activity.take()
+        {
+            let info_cls = objc2::class!(NSProcessInfo);
+            let info: *mut AnyObject = objc2::msg_send![info_cls, processInfo];
+            let token = token as *mut AnyObject;
+            let _: () = objc2::msg_send![info, endActivity: token];
+            let _: () = objc2::msg_send![token, release];
+        }
+    }
+}
 
 #[cfg(target_os = "linux")]
 fn apply(s: &mut IdleState) {

@@ -10,12 +10,16 @@ mod import;
 mod lan_cast;
 mod links;
 mod locale;
+#[cfg(target_os = "macos")]
+mod macos;
 #[cfg(windows)]
 mod media_controls;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 mod media_session;
 #[cfg(target_os = "linux")]
 mod mpris;
+#[cfg(target_os = "macos")]
+mod now_playing;
 mod perf;
 mod player;
 mod recommend;
@@ -89,7 +93,10 @@ pub(crate) fn flush_watch_history(cx: &mut App) {
     // The network worker does not depend on the UI thread. GPUI only allows
     // 200 ms for async quit handlers, so wait here with a bounded exit delay.
     if let Some(pending) = api::web::pending_reports() {
-        if pending.recv_timeout(std::time::Duration::from_secs(2)).is_err() {
+        if pending
+            .recv_timeout(std::time::Duration::from_secs(2))
+            .is_err()
+        {
             eprintln!("streamtube: YouTube watch reports did not finish before exit");
         }
     }
@@ -104,6 +111,14 @@ fn main() {
         std::env::set_var("NO_PROXY", "127.0.0.1,localhost,::1");
     }
     perf::init();
+    // Finder/Dock launches get a minimal PATH; add Homebrew so spawned tools are found.
+    #[cfg(target_os = "macos")]
+    if let Some(path) = macos::path_with_homebrew() {
+        // SAFETY: set before any other thread starts
+        unsafe {
+            std::env::set_var("PATH", path);
+        }
+    }
     // one running app: a second launch (e.g. a clicked streamtube: link) hands over and
     // exits before it opens the database the running one is using
     let arg = std::env::args().nth(1).unwrap_or_default();
@@ -139,6 +154,9 @@ fn main() {
                 titlebar: Some(TitlebarOptions {
                     title: Some("Stream Tube".into()),
                     appears_transparent: true,
+                    // macOS: native traffic-lights; we draw no custom controls there.
+                    #[cfg(target_os = "macos")]
+                    traffic_light_position: Some(point(px(12.), px(13.))),
                     ..Default::default()
                 }),
                 window_min_size: Some(size(px(720.), px(480.))),
@@ -158,6 +176,12 @@ fn main() {
                 cx.new(|_| ui::app::Shell::new(app))
             })
             .expect("failed to open window");
+            #[cfg(target_os = "macos")]
+            if let Some(handle) = cx.windows().into_iter().next() {
+                macos::init_menu(handle, cx);
+            }
+            #[cfg(target_os = "macos")]
+            now_playing::init(cx);
             perf::mark("window open");
             ui::app_icon::apply(cx);
             links::register_scheme();

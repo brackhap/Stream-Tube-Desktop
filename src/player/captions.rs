@@ -69,7 +69,10 @@ fn visible(cues: &[String]) -> &[String] {
     &cues[cues.len().saturating_sub(1)..]
 }
 
-fn decode_active(cues: &[Cue], active: impl Iterator<Item = usize>) -> (Vec<String>, Option<usize>) {
+fn decode_active(
+    cues: &[Cue],
+    active: impl Iterator<Item = usize>,
+) -> (Vec<String>, Option<usize>) {
     let mut decoded = Vec::new();
     let mut normal = Vec::new();
     let (mut positioned, mut unpositioned) = (None, None);
@@ -133,10 +136,17 @@ fn timeline(cues: &[Cue]) -> Option<Vec<Frame>> {
                 // Feeding old, still-active cues back into the buffer can replay or erase them.
                 let (incoming, _) = decode_active(cues, event.starts.iter().copied());
                 (normalizer.apply(&incoming), event.starts.len() == 1)
-            } else if previous_winner == winner && frames.last().is_some_and(|f| f.decoded == decoded) {
-                (frames.last()?.normalized.clone(), displayed.get(&i).is_some_and(|saved| saved.standalone))
+            } else if previous_winner == winner
+                && frames.last().is_some_and(|f| f.decoded == decoded)
+            {
+                (
+                    frames.last()?.normalized.clone(),
+                    displayed.get(&i).is_some_and(|saved| saved.standalone),
+                )
             } else if let Some(saved) = displayed.get(&i).filter(|saved| {
-                !saved.text.is_empty() && (saved.standalone || decoded.last().is_some_and(|s| s.ends_with(&saved.text)))
+                !saved.text.is_empty()
+                    && (saved.standalone
+                        || decoded.last().is_some_and(|s| s.ends_with(&saved.text)))
             }) {
                 // Restore both the text and its repetition state when a surviving cue returns.
                 normalizer.buffer.clone_from(&saved.buffer);
@@ -153,9 +163,14 @@ fn timeline(cues: &[Cue]) -> Option<Vec<Frame>> {
         };
         if let Some(i) = winner {
             if let Some(text) = visible(&normalized).last() {
-                displayed.insert(i, Displayed {
-                    text: text.clone(), buffer: normalizer.buffer.clone(), standalone,
-                });
+                displayed.insert(
+                    i,
+                    Displayed {
+                        text: text.clone(),
+                        buffer: normalizer.buffer.clone(),
+                        standalone,
+                    },
+                );
             } else {
                 displayed.remove(&i);
             }
@@ -165,7 +180,11 @@ fn timeline(cues: &[Cue]) -> Option<Vec<Frame>> {
         if bytes > MAX_OUTPUT_BYTES {
             return None;
         }
-        frames.push(Frame { ms, decoded, normalized });
+        frames.push(Frame {
+            ms,
+            decoded,
+            normalized,
+        });
     }
     Some(frames)
 }
@@ -182,7 +201,9 @@ fn timestamp(s: &str) -> Option<u64> {
     }
     let parts: Vec<_> = seconds.split(':').collect();
     if !(2..=3).contains(&parts.len())
-        || parts.iter().any(|p| p.is_empty() || !p.bytes().all(|b| b.is_ascii_digit()))
+        || parts
+            .iter()
+            .any(|p| p.is_empty() || !p.bytes().all(|b| b.is_ascii_digit()))
     {
         return None;
     }
@@ -197,13 +218,22 @@ fn timestamp(s: &str) -> Option<u64> {
 // https://github.com/yuliskov/SmartTube/blob/b6a1c8221fa395f91786d29202454b864df2a91e/exoplayer-amzn-2.10.6/library/core/src/main/java/com/google/android/exoplayer2/text/webvtt/WebvttParserUtil.java
 fn java_float(s: &str) -> Option<f32> {
     let unsigned = s.strip_prefix(['+', '-']).unwrap_or(s);
-    if unsigned == "NaN" { return Some(f32::NAN); }
+    if unsigned == "NaN" {
+        return Some(f32::NAN);
+    }
     if unsigned == "Infinity" {
-        return Some(if s.starts_with('-') { f32::NEG_INFINITY } else { f32::INFINITY });
+        return Some(if s.starts_with('-') {
+            f32::NEG_INFINITY
+        } else {
+            f32::INFINITY
+        });
     }
     let s = s.strip_suffix(['f', 'F', 'd', 'D']).unwrap_or(s);
     let unsigned = s.strip_prefix(['+', '-']).unwrap_or(s);
-    if let Some(hex) = unsigned.strip_prefix("0x").or_else(|| unsigned.strip_prefix("0X")) {
+    if let Some(hex) = unsigned
+        .strip_prefix("0x")
+        .or_else(|| unsigned.strip_prefix("0X"))
+    {
         let (mantissa, exponent) = hex.split_once(['p', 'P'])?;
         let exponent = exponent.parse::<i32>().ok()?;
         let mut value = 0.0f64;
@@ -215,14 +245,25 @@ fn java_float(s: &str) -> Option<f32> {
             } else {
                 value = value * 16.0 + f64::from(c.to_digit(16)?);
                 digits += 1;
-                if let Some(n) = &mut fraction { *n = n.saturating_add(4); }
+                if let Some(n) = &mut fraction {
+                    *n = n.saturating_add(4);
+                }
             }
         }
-        if digits == 0 { return None; }
+        if digits == 0 {
+            return None;
+        }
         let value = value * 2.0f64.powi(exponent.saturating_sub(fraction.unwrap_or(0)));
-        return Some(if s.starts_with('-') { -value as f32 } else { value as f32 });
+        return Some(if s.starts_with('-') {
+            -value as f32
+        } else {
+            value as f32
+        });
     }
-    if !s.bytes().all(|b| b.is_ascii_digit() || matches!(b, b'+' | b'-' | b'.' | b'e' | b'E')) {
+    if !s
+        .bytes()
+        .all(|b| b.is_ascii_digit() || matches!(b, b'+' | b'-' | b'.' | b'e' | b'E'))
+    {
         return None;
     }
     s.parse().ok()
@@ -231,7 +272,9 @@ fn java_float(s: &str) -> Option<f32> {
 fn positioned(settings: &str) -> bool {
     let (mut line, mut position) = (false, false);
     for setting in settings.split_ascii_whitespace() {
-        let Some((name, value)) = setting.split_once(':') else { continue; };
+        let Some((name, value)) = setting.split_once(':') else {
+            continue;
+        };
         let value = value.split(',').next().unwrap_or("");
         let percent = value.strip_suffix('%').and_then(java_float);
         match name {
@@ -293,13 +336,17 @@ fn html_plain(markup: &str) -> Option<String> {
         if c == '<' {
             let end = rest.find('>')?;
             let tag = rest[1..end].trim();
-            let name = tag.trim_start_matches('/').split([' ', '.', '\t', '/']).next()?;
+            let name = tag
+                .trim_start_matches('/')
+                .split([' ', '.', '\t', '/'])
+                .next()?;
             if name.eq_ignore_ascii_case("br") {
                 out.push('\n');
             } else if !matches!(
                 name.to_ascii_lowercase().as_str(),
                 "b" | "i" | "u" | "c" | "v" | "lang" | "span" | "font" | "strong" | "em"
-            ) && timestamp(tag).is_none() {
+            ) && timestamp(tag).is_none()
+            {
                 return None;
             }
             rest = &rest[end + 1..];
@@ -307,7 +354,10 @@ fn html_plain(markup: &str) -> Option<String> {
         }
         let mut consumed = c.len_utf8();
         let c = if c == '&' {
-            if let Some(end) = rest.find(';').filter(|&i| i <= 32 && !rest[1..i].contains([' ', '\n', '<', '&'])) {
+            if let Some(end) = rest
+                .find(';')
+                .filter(|&i| i <= 32 && !rest[1..i].contains([' ', '\n', '<', '&']))
+            {
                 consumed = end + 1;
                 html_entity(&rest[1..end])?
             } else {
@@ -336,8 +386,12 @@ fn parse_payload(markup: &str) -> Option<String> {
     while let Some(c) = rest.chars().next() {
         match c {
             '<' => {
-                if rest.len() == 1 { break; }
-                let Some(end) = rest.find('>') else { break; };
+                if rest.len() == 1 {
+                    break;
+                }
+                let Some(end) = rest.find('>') else {
+                    break;
+                };
                 rest = &rest[end + 1..];
             }
             '&' => {
@@ -368,42 +422,71 @@ fn parse_payload(markup: &str) -> Option<String> {
 }
 
 fn parse_vtt(raw: &str) -> Option<Vec<Cue>> {
-    if raw.len() > MAX_INPUT_BYTES { return None; }
+    if raw.len() > MAX_INPUT_BYTES {
+        return None;
+    }
     let raw = raw.replace("\r\n", "\n").replace('\r', "\n");
     // ParsableByteArray.readLine discards a BOM at every line start.
-    let mut lines = raw.split_terminator('\n').map(|line| line.strip_prefix('\u{feff}').unwrap_or(line));
-    if !lines.next()?.starts_with("WEBVTT") { return None; }
+    let mut lines = raw
+        .split_terminator('\n')
+        .map(|line| line.strip_prefix('\u{feff}').unwrap_or(line));
+    if !lines.next()?.starts_with("WEBVTT") {
+        return None;
+    }
     for line in lines.by_ref() {
-        if line.starts_with("X-TIMESTAMP-MAP") { return None; } // segmented/live VTT
-        if line.is_empty() { break; }
+        if line.starts_with("X-TIMESTAMP-MAP") {
+            return None;
+        } // segmented/live VTT
+        if line.is_empty() {
+            break;
+        }
     }
     let mut cues = Vec::new();
     let mut skipped = false;
     while let Some(first) = lines.next() {
-        if first.is_empty() { continue; }
+        if first.is_empty() {
+            continue;
+        }
         if first.starts_with("NOTE") || first == "STYLE" || first == "REGION" {
-            if first == "STYLE" && !cues.is_empty() { return None; }
+            if first == "STYLE" && !cues.is_empty() {
+                return None;
+            }
             for line in lines.by_ref() {
-                if line.is_empty() { break; }
+                if line.is_empty() {
+                    break;
+                }
             }
             continue;
         }
-        let header = if first.contains("-->") { first } else { lines.next()? };
+        let header = if first.contains("-->") {
+            first
+        } else {
+            lines.next()?
+        };
         let (start, rest) = header.split_once("-->")?;
         let rest = java_trim(rest);
         let end_index = rest.find(char::is_whitespace).unwrap_or(rest.len());
-        let (Some(start), Some(end)) = (timestamp(java_trim(start)), timestamp(&rest[..end_index])) else {
+        let (Some(start), Some(end)) = (timestamp(java_trim(start)), timestamp(&rest[..end_index]))
+        else {
             // The original decoder skips bad headers rather than losing the whole track.
             skipped = true;
             continue;
         };
-        if end < start { return None; }
+        if end < start {
+            return None;
+        }
         let mut markup = String::new();
         for line in lines.by_ref() {
-            if line.is_empty() { break; }
-            if !markup.is_empty() { markup.push('\n'); }
+            if line.is_empty() {
+                break;
+            }
+            if !markup.is_empty() {
+                markup.push('\n');
+            }
             markup.push_str(java_trim(line));
-            if markup.len() > MAX_CUE_BYTES { return None; }
+            if markup.len() > MAX_CUE_BYTES {
+                return None;
+            }
         }
         cues.push(Cue {
             start,
@@ -411,9 +494,13 @@ fn parse_vtt(raw: &str) -> Option<Vec<Cue>> {
             text: parse_payload(&markup)?,
             positioned: positioned(&rest[end_index..]),
         });
-        if cues.len() > 100_000 { return None; }
+        if cues.len() > 100_000 {
+            return None;
+        }
     }
-    if skipped && cues.is_empty() { return None; }
+    if skipped && cues.is_empty() {
+        return None;
+    }
     Some(cues)
 }
 
@@ -434,7 +521,9 @@ fn escape_payload(s: &str) -> String {
             if line.is_empty() {
                 "&nbsp;".into()
             } else {
-                line.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+                line.replace('&', "&amp;")
+                    .replace('<', "&lt;")
+                    .replace('>', "&gt;")
             }
         })
         .collect::<Vec<_>>()
@@ -444,28 +533,44 @@ fn escape_payload(s: &str) -> String {
 fn wrap_lines(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for (i, line) in text.split('\n').enumerate() {
-        if i > 0 { out.push('\n'); }
-        let offsets: Vec<_> = line.grapheme_indices(true).map(|(i, _)| i)
-            .chain(std::iter::once(line.len())).collect();
+        if i > 0 {
+            out.push('\n');
+        }
+        let offsets: Vec<_> = line
+            .grapheme_indices(true)
+            .map(|(i, _)| i)
+            .chain(std::iter::once(line.len()))
+            .collect();
         let len = offsets.len() - 1;
         let space = |i: usize| matches!(&line[offsets[i]..offsets[i + 1]], " " | "\t");
         let mut breaks = unicode_linebreak::linebreaks(line)
-            .filter_map(|(at, _)| offsets.binary_search(&at).ok()).peekable();
+            .filter_map(|(at, _)| offsets.binary_search(&at).ok())
+            .peekable();
         let mut start = 0;
         while len - start > MAX_LINE_LEN {
             let limit = start + MAX_LINE_LEN;
             let mut after = limit;
-            while after < len && space(after) { after += 1; }
+            while after < len && space(after) {
+                after += 1;
+            }
             let mut next = limit;
             while let Some(at) = breaks.peek().copied().filter(|&at| at <= after) {
                 breaks.next();
-                if at > start { next = at; }
+                if at > start {
+                    next = at;
+                }
             }
             let mut end = next;
-            while end > start && space(end - 1) { end -= 1; }
+            while end > start && space(end - 1) {
+                end -= 1;
+            }
             out.push_str(&line[offsets[start]..offsets[end]]);
-            while next < len && space(next) { next += 1; }
-            if end > start && next < len { out.push('\n'); }
+            while next < len && space(next) {
+                next += 1;
+            }
+            if end > start && next < len {
+                out.push('\n');
+            }
             start = next;
         }
         out.push_str(&line[offsets[start]..]);
@@ -480,10 +585,13 @@ fn wrap_points(text: &str) -> String {
     let mut start = 0;
     for (end, _) in unicode_linebreak::linebreaks(text) {
         let run = &text[start..end];
-        let core = run.trim_end_matches(|c: char| matches!(c, ' ' | '\t' | '\r' | '\n' | '\u{200b}'));
+        let core =
+            run.trim_end_matches(|c: char| matches!(c, ' ' | '\t' | '\r' | '\n' | '\u{200b}'));
         if core.graphemes(true).take(16).count() == 16 {
             for (i, g) in core.graphemes(true).enumerate() {
-                if i > 0 && i % 4 == 0 { out.push('\u{200b}'); }
+                if i > 0 && i % 4 == 0 {
+                    out.push('\u{200b}');
+                }
                 out.push_str(g);
             }
             out.push_str(&run[core.len()..]);
@@ -505,7 +613,9 @@ pub(super) fn render_webvtt(raw: &str) -> Option<String> {
         let a = &pair[0];
         let b = &pair[1];
         for text in visible(&a.normalized) {
-            if text.trim().is_empty() { continue; }
+            if text.trim().is_empty() {
+                continue;
+            }
             let text = wrap_points(&wrap_lines(text));
             writeln!(
                 out,
@@ -513,8 +623,11 @@ pub(super) fn render_webvtt(raw: &str) -> Option<String> {
                 format_timestamp(a.ms),
                 format_timestamp(b.ms),
                 escape_payload(&text)
-            ).ok()?;
-            if out.len() > MAX_OUTPUT_BYTES { return None; }
+            )
+            .ok()?;
+            if out.len() > MAX_OUTPUT_BYTES {
+                return None;
+            }
         }
     }
     Some(out)
@@ -528,18 +641,32 @@ pub(super) fn write_http_response(
 ) -> std::io::Result<()> {
     let len = body.len() as u64;
     let bytes = if let Some((start, end)) = range {
-        let end = end.unwrap_or(len.saturating_sub(1)).min(len.saturating_sub(1));
+        let end = end
+            .unwrap_or(len.saturating_sub(1))
+            .min(len.saturating_sub(1));
         if start >= len || end < start {
-            write!(out, "HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */{len}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")?;
+            write!(
+                out,
+                "HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */{len}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            )?;
             return out.flush();
         }
-        write!(out, "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes {start}-{end}/{len}\r\n")?;
+        write!(
+            out,
+            "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes {start}-{end}/{len}\r\n"
+        )?;
         &body[start as usize..=end as usize]
     } else {
         out.write_all(b"HTTP/1.1 200 OK\r\n")?;
         body
     };
-    write!(out, "Content-Type: text/vtt; charset=utf-8\r\nAccept-Ranges: bytes\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", bytes.len())?;
-    if !head { out.write_all(bytes)?; }
+    write!(
+        out,
+        "Content-Type: text/vtt; charset=utf-8\r\nAccept-Ranges: bytes\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        bytes.len()
+    )?;
+    if !head {
+        out.write_all(bytes)?;
+    }
     out.flush()
 }

@@ -70,13 +70,18 @@ impl Snapshot {
             id: video.id.clone(),
             title: video.title.clone(),
             channel: video.channel_name.clone(),
-            duration: if live { 0.0 } else { p.duration.max(0.0).round() },
+            duration: if live {
+                0.0
+            } else {
+                p.duration.max(0.0).round()
+            },
             rate: if moving { p.speed } else { 0.0 },
             speed: p.speed,
             state,
             live,
             // as the player's own buttons: the next queue item, else YouTube's "Up next"
-            can_next: p.queue_pos.is_some_and(|i| i + 1 < p.queue.len()) || p.autoplay_next.is_some(),
+            can_next: p.queue_pos.is_some_and(|i| i + 1 < p.queue.len())
+                || p.autoplay_next.is_some(),
             // the previous queue item, else the video watched before, else the start
             can_previous: true,
         })
@@ -106,7 +111,8 @@ impl Clock {
 
     /// The position the system shows now.
     pub fn position(&self, rate: f64) -> f64 {
-        self.anchor.map_or(0.0, |(at, when)| at + when.elapsed().as_secs_f64() * rate)
+        self.anchor
+            .map_or(0.0, |(at, when)| at + when.elapsed().as_secs_f64() * rate)
     }
 
     /// Whether the player's clock is no longer where the system thinks it is.
@@ -117,7 +123,10 @@ impl Clock {
 
 /// Calls `on_change` with the active player's snapshot and position whenever
 /// that player changes, following the active tab.
-pub(crate) fn follow(cx: &mut App, on_change: impl FnMut(Option<Snapshot>, f64, &mut App) + 'static) {
+pub(crate) fn follow(
+    cx: &mut App,
+    on_change: impl FnMut(Option<Snapshot>, f64, &mut App) + 'static,
+) {
     let on_change: OnChange = Rc::new(RefCell::new(on_change));
     let active = player(cx);
     let mut binding = (active.entity_id(), observe(&active, &on_change, cx));
@@ -154,7 +163,9 @@ pub(crate) fn apply(command: Command, cx: &mut App) {
     if let Command::Next | Command::Previous | Command::Raise = command {
         // moving through "Up next" opens the watch page, which needs the main window
         let pip = crate::ui::pip::handle(cx);
-        let Some(main) = cx.windows().into_iter().find(|w| Some(*w) != pip) else { return };
+        let Some(main) = cx.windows().into_iter().find(|w| Some(*w) != pip) else {
+            return;
+        };
         let _ = main.update(cx, |_, window, cx| match command {
             Command::Next => crate::ui::app::play_next(window, cx),
             Command::Previous => crate::ui::app::play_previous(window, cx),

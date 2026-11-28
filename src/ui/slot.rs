@@ -57,7 +57,11 @@ impl SlotFollower {
     /// Follows any slot (e.g. the thumbnail being previewed).
     pub fn with_slot(slot: Rc<Cell<Option<Bounds<Pixels>>>>, content: impl IntoElement) -> Self {
         let child = div().size_full().child(content).into_any_element();
-        Self { slot, child, clip: None }
+        Self {
+            slot,
+            child,
+            clip: None,
+        }
     }
 
     /// Draws only inside the bounds `clip` holds (when it holds any).
@@ -67,7 +71,10 @@ impl SlotFollower {
     }
 
     fn mask(&self) -> Option<ContentMask<Pixels>> {
-        self.clip.as_ref().and_then(|c| c.get()).map(|bounds| ContentMask { bounds })
+        self.clip
+            .as_ref()
+            .and_then(|c| c.get())
+            .map(|bounds| ContentMask { bounds })
     }
 }
 
@@ -121,7 +128,12 @@ impl Element for SlotFollower {
         // against that size in the same frame.
         let mask = self.mask();
         window.with_content_mask(mask, |window| {
-            self.child.prepaint_as_root(slot.origin, slot.size.map(AvailableSpace::Definite), window, cx);
+            self.child.prepaint_as_root(
+                slot.origin,
+                slot.size.map(AvailableSpace::Definite),
+                window,
+                cx,
+            );
         });
         true
     }

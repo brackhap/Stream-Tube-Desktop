@@ -6132,6 +6132,7 @@ version = "1.0.2"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
+ "block2 0.6.2",
  "chrono",
  "dirs 6.0.0",
  "embed-resource",
@@ -6139,8 +6140,10 @@ dependencies = [
  "gpui-kit",
  "if-addrs",
  "image",
+ "libc",
  "libloading 0.9.1",
  "objc2 0.6.5",
+ "objc2-foundation 0.3.2",
  "open",
  "parking_lot",
  "rand 0.9.5",

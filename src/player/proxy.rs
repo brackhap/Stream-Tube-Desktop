@@ -30,7 +30,9 @@ pub(crate) fn remember_vod_playlist(url: &str, text: Arc<str>) {
     }
     let mut bytes = text.len() + cache.iter().map(|(_, p)| p.len()).sum::<usize>();
     while cache.len() >= 16 || bytes > MAX_BYTES {
-        let Some((_, old)) = cache.pop_front() else { break };
+        let Some((_, old)) = cache.pop_front() else {
+            break;
+        };
         bytes -= old.len();
     }
     cache.push_back((url.to_owned(), text));
@@ -70,9 +72,16 @@ fn proxy() -> Option<&'static Proxy> {
         let token = {
             use rand::Rng;
             let mut rng = rand::rng();
-            (0..24).map(|_| format!("{:02x}", rng.random::<u8>())).collect()
+            (0..24)
+                .map(|_| format!("{:02x}", rng.random::<u8>()))
+                .collect()
         };
-        Some(Proxy { port, token, streams: Mutex::new(HashMap::new()), next: Mutex::new(0) })
+        Some(Proxy {
+            port,
+            token,
+            streams: Mutex::new(HashMap::new()),
+            next: Mutex::new(0),
+        })
     })
     .as_ref()
 }
@@ -88,7 +97,11 @@ impl Proxy {
 fn strip_token<'a>(path: &'a str, token: &str) -> Option<&'a str> {
     let rest = path.strip_prefix('/')?;
     let given = rest.get(..token.len())?;
-    let same = given.bytes().zip(token.bytes()).fold(0u8, |acc, (a, b)| acc | (a ^ b)) == 0;
+    let same = given
+        .bytes()
+        .zip(token.bytes())
+        .fold(0u8, |acc, (a, b)| acc | (a ^ b))
+        == 0;
     let rest = &rest[token.len()..];
     (same && rest.starts_with('/')).then_some(rest)
 }
@@ -110,7 +123,15 @@ fn register(p: &Proxy, url: &str, len: Option<u64>, mime: &str) -> u64 {
         let min_keep = id.saturating_sub(10_000);
         s.retain(|k, _| *k >= min_keep);
     }
-    s.insert(id, Entry { url: url.to_string(), len, mime: mime.to_string(), added: std::time::Instant::now() });
+    s.insert(
+        id,
+        Entry {
+            url: url.to_string(),
+            len,
+            mime: mime.to_string(),
+            added: std::time::Instant::now(),
+        },
+    );
     id
 }
 
@@ -119,7 +140,9 @@ pub fn local_url(url: &str, len: Option<u64>, mime: &str) -> String {
     if !url.contains("googlevideo.com") {
         return url.to_string();
     }
-    let Some(p) = proxy() else { return url.to_string() };
+    let Some(p) = proxy() else {
+        return url.to_string();
+    };
     let id = register(p, url, len, mime);
     format!("{}/s/{id}", p.base())
 }
@@ -132,8 +155,15 @@ pub fn local_hls(url: &str, max_height: u32, audio: Option<&str>) -> String {
     playback_hls(url, max_height, audio, false)
 }
 
-pub(super) fn playback_hls(url: &str, max_height: u32, audio: Option<&str>, prefer_avc: bool) -> String {
-    let Some(p) = proxy() else { return url.to_string() };
+pub(super) fn playback_hls(
+    url: &str,
+    max_height: u32,
+    audio: Option<&str>,
+    prefer_avc: bool,
+) -> String {
+    let Some(p) = proxy() else {
+        return url.to_string();
+    };
     let id = register(p, url, None, HLS);
     let mut url = format!("{}/h/{id}.m3u8?max={max_height}", p.base());
     if let Some(audio) = audio {
@@ -152,7 +182,9 @@ pub fn local_pass(url: &str) -> String {
     if !url.starts_with("http://") && !url.starts_with("https://") {
         return url.to_string();
     }
-    let Some(p) = proxy() else { return url.to_string() };
+    let Some(p) = proxy() else {
+        return url.to_string();
+    };
     let id = register(p, url, None, PASS);
     format!("{}/p/{id}", p.base())
 }
@@ -162,7 +194,9 @@ pub(super) fn local_caption(url: &str) -> String {
     if !url.starts_with("http://") && !url.starts_with("https://") {
         return url.to_string();
     }
-    let Some(p) = proxy() else { return url.to_string() };
+    let Some(p) = proxy() else {
+        return url.to_string();
+    };
     let id = register(p, url, None, "text/vtt");
     format!("{}/c/{id}.vtt", p.base())
 }
@@ -172,7 +206,12 @@ fn caption_body(id: u64, url: &str) -> Option<Arc<[u8]>> {
     type CaptionCache = VecDeque<(u64, Arc<[u8]>)>;
     static CACHE: Mutex<CaptionCache> = Mutex::new(VecDeque::new());
     const MAX_CACHE: usize = 32 * 1024 * 1024;
-    if let Some(body) = CACHE.lock().iter().find(|(key, _)| *key == id).map(|(_, body)| body.clone()) {
+    if let Some(body) = CACHE
+        .lock()
+        .iter()
+        .find(|(key, _)| *key == id)
+        .map(|(_, body)| body.clone())
+    {
         return Some(body);
     }
     let raw = crate::api::http::get_bytes(url, &[]).ok()?;
@@ -185,12 +224,18 @@ fn caption_body(id: u64, url: &str) -> Option<Arc<[u8]>> {
     if body.len() <= MAX_CACHE {
         let mut cache = CACHE.lock();
         // Another probe may have cached the track during the fetch.
-        if let Some(old) = cache.iter().find(|(key, _)| *key == id).map(|(_, body)| body.clone()) {
+        if let Some(old) = cache
+            .iter()
+            .find(|(key, _)| *key == id)
+            .map(|(_, body)| body.clone())
+        {
             return Some(old);
         }
         let mut size = cache.iter().map(|(_, b)| b.len()).sum::<usize>() + body.len();
         while cache.len() >= 16 || size > MAX_CACHE {
-            let Some((_, old)) = cache.pop_front() else { break };
+            let Some((_, old)) = cache.pop_front() else {
+                break;
+            };
             size -= old.len();
         }
         cache.push_back((id, body.clone()));
@@ -219,8 +264,17 @@ pub(super) fn hls_attr(line: &str, key: &str) -> Option<String> {
 /// `max_height` and the codec preference) plus its default audio rendition.
 /// ffmpeg opens every playlist a master lists before starting, so serving the
 /// full master (often 30+ playlists) delays the start by many seconds.
-pub(super) fn select_master(text: &str, max_height: u32, audio_name: Option<&str>, prefer_avc: bool) -> Option<String> {
-    let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+pub(super) fn select_master(
+    text: &str,
+    max_height: u32,
+    audio_name: Option<&str>,
+    prefer_avc: bool,
+) -> Option<String> {
+    let lines: Vec<&str> = text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
     let mut header = Vec::new();
     let mut medias = Vec::new();
     let mut variants: Vec<(&str, &str)> = Vec::new();
@@ -244,22 +298,58 @@ pub(super) fn select_master(text: &str, max_height: u32, audio_name: Option<&str
     }
     let class = |l: &str| -> u32 {
         hls_attr(l, "RESOLUTION")
-            .and_then(|r| r.split_once('x').and_then(|(w, h)| Some(crate::api::streams::quality_class(w.parse().ok()?, h.parse().ok()?))))
+            .and_then(|r| {
+                r.split_once('x').and_then(|(w, h)| {
+                    Some(crate::api::streams::quality_class(
+                        w.parse().ok()?,
+                        h.parse().ok()?,
+                    ))
+                })
+            })
             .unwrap_or(0)
     };
     let pref = crate::store::settings_snapshot().codec_pref.clone();
     let codec_rank = |l: &str| -> u32 {
         let c = hls_attr(l, "CODECS").unwrap_or_default().to_lowercase();
-        let kind = if c.contains("av01") { "av1" } else if c.contains("vp09") || c.contains("vp9") { "vp9" } else { "h264" };
-        if kind == pref { 3 } else if kind == "h264" { 2 } else { 1 }
+        let kind = if c.contains("av01") {
+            "av1"
+        } else if c.contains("vp09") || c.contains("vp9") {
+            "vp9"
+        } else {
+            "h264"
+        };
+        if kind == pref {
+            3
+        } else if kind == "h264" {
+            2
+        } else {
+            1
+        }
     };
-    let bw = |l: &str| hls_attr(l, "BANDWIDTH").and_then(|b| b.parse::<u64>().ok()).unwrap_or(0);
-    let compatible = |l: &str| prefer_avc && crate::api::streams::is_avc(&hls_attr(l, "CODECS").unwrap_or_default());
-    let fits: Vec<&(&str, &str)> = variants.iter().filter(|(l, _)| max_height == 0 || class(l) <= max_height).collect();
+    let bw = |l: &str| {
+        hls_attr(l, "BANDWIDTH")
+            .and_then(|b| b.parse::<u64>().ok())
+            .unwrap_or(0)
+    };
+    let compatible = |l: &str| {
+        prefer_avc && crate::api::streams::is_avc(&hls_attr(l, "CODECS").unwrap_or_default())
+    };
+    let fits: Vec<&(&str, &str)> = variants
+        .iter()
+        .filter(|(l, _)| max_height == 0 || class(l) <= max_height)
+        .collect();
     let chosen = if fits.is_empty() {
         variants.iter().min_by_key(|(l, _)| (class(l), bw(l)))
     } else {
-        fits.into_iter().max_by_key(|(l, _)| (compatible(l), class(l), !crate::api::streams::is_hdr_codecs(&hls_attr(l, "CODECS").unwrap_or_default()), codec_rank(l), bw(l)))
+        fits.into_iter().max_by_key(|(l, _)| {
+            (
+                compatible(l),
+                class(l),
+                !crate::api::streams::is_hdr_codecs(&hls_attr(l, "CODECS").unwrap_or_default()),
+                codec_rank(l),
+                bw(l),
+            )
+        })
     };
     let (inf, uri) = chosen?;
     let mut out = String::new();
@@ -270,14 +360,27 @@ pub(super) fn select_master(text: &str, max_height: u32, audio_name: Option<&str
     if let Some(group) = hls_attr(inf, "AUDIO") {
         let in_group: Vec<&&str> = medias
             .iter()
-            .filter(|m| hls_attr(m, "TYPE").as_deref() == Some("AUDIO") && hls_attr(m, "GROUP-ID").as_deref() == Some(group.as_str()))
+            .filter(|m| {
+                hls_attr(m, "TYPE").as_deref() == Some("AUDIO")
+                    && hls_attr(m, "GROUP-ID").as_deref() == Some(group.as_str())
+            })
             .collect();
         // the requested track, else the original, else the default, else the first
         let name_of = |m: &str| crate::api::streams::hls_media_name(m).unwrap_or_default();
         let audio = audio_name
             .and_then(|want| in_group.iter().find(|m| name_of(m) == want))
-            .or_else(|| in_group.iter().find(|m| m.contains("acont=original") || m.contains("acont%3Doriginal") || crate::api::streams::is_original_audio_label(&name_of(m))))
-            .or_else(|| in_group.iter().find(|m| hls_attr(m, "DEFAULT").as_deref() == Some("YES")))
+            .or_else(|| {
+                in_group.iter().find(|m| {
+                    m.contains("acont=original")
+                        || m.contains("acont%3Doriginal")
+                        || crate::api::streams::is_original_audio_label(&name_of(m))
+                })
+            })
+            .or_else(|| {
+                in_group
+                    .iter()
+                    .find(|m| hls_attr(m, "DEFAULT").as_deref() == Some("YES"))
+            })
             .or_else(|| in_group.first())
             .copied();
         if let Some(m) = audio {
@@ -295,7 +398,9 @@ pub(super) fn select_master(text: &str, max_height: u32, audio_name: Option<&str
 /// Rewrites one playlist so all its URLs point back at the proxy. Whether a
 /// URI is another playlist or media is decided by the tag it belongs to.
 fn rewrite_playlist(p: &Proxy, base: &str, text: &str, max_height: u32) -> String {
-    let fragmented_mp4 = text.lines().any(|line| line.trim_start().starts_with("#EXT-X-MAP:"));
+    let fragmented_mp4 = text
+        .lines()
+        .any(|line| line.trim_start().starts_with("#EXT-X-MAP:"));
     let local = |u: &str, playlist: bool| -> String {
         let Some(url) = playlist_url(base, u) else {
             return format!("{}/invalid", p.base());
@@ -306,9 +411,19 @@ fn rewrite_playlist(p: &Proxy, base: &str, text: &str, max_height: u32) -> Strin
             // libavformat checks segment extensions against the detected
             // container. YouTube often identifies the segment only by a number.
             let path = url.split(['?', '#']).next().unwrap_or(&url);
-            let extension = path.rsplit('/').next().and_then(|s| s.rsplit_once('.')).map(|(_, ext)| ext);
+            let extension = path
+                .rsplit('/')
+                .next()
+                .and_then(|s| s.rsplit_once('.'))
+                .map(|(_, ext)| ext);
             let ext = match extension {
-                Some(ext) if !ext.is_empty() && ext.len() <= 8 && ext.bytes().all(|c| c.is_ascii_alphanumeric()) => ext,
+                Some(ext)
+                    if !ext.is_empty()
+                        && ext.len() <= 8
+                        && ext.bytes().all(|c| c.is_ascii_alphanumeric()) =>
+                {
+                    ext
+                }
                 _ if fragmented_mp4 => "m4s",
                 _ => "ts",
             };
@@ -320,10 +435,16 @@ fn rewrite_playlist(p: &Proxy, base: &str, text: &str, max_height: u32) -> Strin
     let height_of = |l: &str| -> Option<u32> {
         let r = l.split("RESOLUTION=").nth(1)?.split(',').next()?;
         let (w, h) = r.split_once('x')?;
-        Some(crate::api::streams::quality_class(w.parse().ok()?, h.parse().ok()?))
+        Some(crate::api::streams::quality_class(
+            w.parse().ok()?,
+            h.parse().ok()?,
+        ))
     };
     let any_fits = max_height == 0
-        || lines.iter().any(|l| l.starts_with("#EXT-X-STREAM-INF") && height_of(l).map(|h| h <= max_height).unwrap_or(true));
+        || lines.iter().any(|l| {
+            l.starts_with("#EXT-X-STREAM-INF")
+                && height_of(l).map(|h| h <= max_height).unwrap_or(true)
+        });
     let mut out = String::with_capacity(text.len());
     let mut skip_next_uri = false;
     let mut next_is_playlist = false;
@@ -354,7 +475,8 @@ fn rewrite_playlist(p: &Proxy, base: &str, text: &str, max_height: u32) -> Strin
             let rest = &t[i + 5..];
             if let Some(j) = rest.find('"') {
                 let u = &rest[..j];
-                let playlist = t.starts_with("#EXT-X-MEDIA") || t.starts_with("#EXT-X-I-FRAME-STREAM-INF");
+                let playlist =
+                    t.starts_with("#EXT-X-MEDIA") || t.starts_with("#EXT-X-I-FRAME-STREAM-INF");
                 out.push_str(&t[..i + 5]);
                 out.push_str(&local(u, playlist));
                 out.push_str(&rest[j..]);
@@ -376,10 +498,22 @@ pub(super) fn playlist_url(base: &str, uri: &str) -> Option<String> {
     matches!(resolved.scheme(), "https" | "http").then(|| resolved.into())
 }
 
-fn serve_playlist(conn: &mut TcpStream, p: &Proxy, url: &str, max_height: u32, audio: Option<&str>, prefer_avc: bool) -> std::io::Result<()> {
-    let mut text = PLAYLISTS.lock().iter().find(|(key, _)| key == url).map(|(_, text)| text.clone());
+fn serve_playlist(
+    conn: &mut TcpStream,
+    p: &Proxy,
+    url: &str,
+    max_height: u32,
+    audio: Option<&str>,
+    prefer_avc: bool,
+) -> std::io::Result<()> {
+    let mut text = PLAYLISTS
+        .lock()
+        .iter()
+        .find(|(key, _)| key == url)
+        .map(|(_, text)| text.clone());
     if text.is_none() {
-        text = take_opening(url).and_then(|(body, _)| std::str::from_utf8(&body).ok().map(Arc::from));
+        text =
+            take_opening(url).and_then(|(body, _)| std::str::from_utf8(&body).ok().map(Arc::from));
     }
     if text.is_none() {
         text = super::shorts_preload::cached(url)
@@ -392,7 +526,11 @@ fn serve_playlist(conn: &mut TcpStream, p: &Proxy, url: &str, max_height: u32, a
         if attempt > 0 {
             std::thread::sleep(std::time::Duration::from_millis(300 * attempt));
         }
-        if let Ok(mut r) = agent().get(url).header("User-Agent", crate::api::http::BROWSER_UA).call() {
+        if let Ok(mut r) = agent()
+            .get(url)
+            .header("User-Agent", crate::api::http::BROWSER_UA)
+            .call()
+        {
             if r.status().as_u16() < 400 {
                 if let Ok(body) = r.body_mut().with_config().limit(16 << 20).read_to_string() {
                     let body: Arc<str> = body.into();
@@ -406,10 +544,15 @@ fn serve_playlist(conn: &mut TcpStream, p: &Proxy, url: &str, max_height: u32, a
         }
     }
     let Some(text) = text else {
-        conn.write_all(b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")?;
+        conn.write_all(
+            b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        )?;
         return Ok(());
     };
-    let selected = text.contains("#EXT-X-STREAM-INF").then(|| select_master(&text, max_height, audio, prefer_avc)).flatten();
+    let selected = text
+        .contains("#EXT-X-STREAM-INF")
+        .then(|| select_master(&text, max_height, audio, prefer_avc))
+        .flatten();
     let body = rewrite_playlist(p, url, selected.as_deref().unwrap_or(&text), max_height);
     let head = format!(
         "HTTP/1.1 200 OK\r\nContent-Type: application/vnd.apple.mpegurl\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
@@ -421,15 +564,24 @@ fn serve_playlist(conn: &mut TcpStream, p: &Proxy, url: &str, max_height: u32, a
 }
 
 /// Plain pass-through (HLS segments): forwards the request and streams the reply.
-fn serve_pass(conn: &mut TcpStream, url: &str, range: Option<(u64, Option<u64>)>, head_only: bool) -> std::io::Result<()> {
+fn serve_pass(
+    conn: &mut TcpStream,
+    url: &str,
+    range: Option<(u64, Option<u64>)>,
+    head_only: bool,
+) -> std::io::Result<()> {
     if matches!(range, None | Some((0, None))) && !head_only {
         if let Some((body, mime)) = take_opening(url) {
-            write!(conn, "HTTP/1.1 200 OK
+            write!(
+                conn,
+                "HTTP/1.1 200 OK
 Content-Type: {mime}
 Content-Length: {}
 Connection: close
 
-", body.len())?;
+",
+                body.len()
+            )?;
             conn.write_all(&body)?;
             return conn.flush();
         }
@@ -440,11 +592,19 @@ Connection: close
         let end = end.unwrap_or(total - 1).min(total - 1);
         if start <= end && end < media.bytes.len() as u64 {
             if range.is_some() {
-                write!(conn, "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes {start}-{end}/{total}\r\n")?;
+                write!(
+                    conn,
+                    "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes {start}-{end}/{total}\r\n"
+                )?;
             } else {
                 conn.write_all(b"HTTP/1.1 200 OK\r\n")?;
             }
-            write!(conn, "Content-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", media.mime, end - start + 1)?;
+            write!(
+                conn,
+                "Content-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                media.mime,
+                end - start + 1
+            )?;
             if !head_only {
                 conn.write_all(&media.bytes[start as usize..=end as usize])?;
                 media.record_served(end - start + 1);
@@ -453,14 +613,25 @@ Connection: close
         }
     }
     let Some(r) = open_pass(url, range) else {
-        conn.write_all(b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")?;
+        conn.write_all(
+            b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        )?;
         return Ok(());
     };
     let status = r.status().as_u16();
-    let hdr = |k: &str| r.headers().get(k).and_then(|v| v.to_str().ok()).map(str::to_string);
+    let hdr = |k: &str| {
+        r.headers()
+            .get(k)
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_string)
+    };
     let mut head = format!(
         "HTTP/1.1 {status} {}\r\nContent-Type: {}\r\nConnection: close\r\n",
-        if status == 206 { "Partial Content" } else { "OK" },
+        if status == 206 {
+            "Partial Content"
+        } else {
+            "OK"
+        },
         hdr("content-type").unwrap_or_else(|| "application/octet-stream".into())
     );
     let length = hdr("content-length");
@@ -468,7 +639,14 @@ Connection: close
     let chunked = length.is_none() && can_have_body;
     // where a resumed request has to end: YouTube refuses open-ended ranges
     let (start, end) = range.unwrap_or((0, None));
-    let end = end.or_else(|| length.as_deref()?.parse::<u64>().ok().filter(|l| *l > 0).map(|l| start + l - 1));
+    let end = end.or_else(|| {
+        length
+            .as_deref()?
+            .parse::<u64>()
+            .ok()
+            .filter(|l| *l > 0)
+            .map(|l| start + l - 1)
+    });
     if let Some(l) = length {
         head.push_str(&format!("Content-Length: {l}\r\n"));
     } else if chunked {
@@ -504,7 +682,9 @@ Connection: close
                 if resumes > 5 {
                     return Err(e);
                 }
-                let Some(r) = open_pass(url, Some((start + sent, end))) else { return Err(e) };
+                let Some(r) = open_pass(url, Some((start + sent, end))) else {
+                    return Err(e);
+                };
                 let whole = r.status().as_u16() == 200;
                 body = r.into_body().into_reader();
                 if whole {
@@ -536,12 +716,17 @@ Connection: close
 }
 
 /// Requests `url` (optionally a byte range), retrying a few times on errors.
-fn open_pass(url: &str, range: Option<(u64, Option<u64>)>) -> Option<ureq::http::Response<ureq::Body>> {
+fn open_pass(
+    url: &str,
+    range: Option<(u64, Option<u64>)>,
+) -> Option<ureq::http::Response<ureq::Body>> {
     for attempt in 0..3u64 {
         if attempt > 0 {
             std::thread::sleep(std::time::Duration::from_millis(300 * attempt));
         }
-        let mut req = agent().get(url).header("User-Agent", crate::api::http::BROWSER_UA);
+        let mut req = agent()
+            .get(url)
+            .header("User-Agent", crate::api::http::BROWSER_UA);
         let rg;
         if let Some((a, b)) = range {
             rg = match b {
@@ -571,12 +756,21 @@ pub(super) fn agent() -> ureq::Agent {
 
 /// Learns the total size with a 1-byte request when the API didn't provide it.
 fn probe_len(url: &str) -> Option<u64> {
-    let r = agent().get(url).header("User-Agent", crate::api::http::BROWSER_UA).header("Range", "bytes=0-0").call().ok()?;
+    let r = agent()
+        .get(url)
+        .header("User-Agent", crate::api::http::BROWSER_UA)
+        .header("Range", "bytes=0-0")
+        .call()
+        .ok()?;
     let cr = r.headers().get("content-range")?.to_str().ok()?.to_string();
     cr.rsplit('/').next()?.trim().parse().ok()
 }
 
-fn fetch_range(url: &str, start: u64, end: u64) -> Result<ureq::http::Response<ureq::Body>, ureq::Error> {
+fn fetch_range(
+    url: &str,
+    start: u64,
+    end: u64,
+) -> Result<ureq::http::Response<ureq::Body>, ureq::Error> {
     agent()
         .get(url)
         .header("User-Agent", crate::api::http::BROWSER_UA)
@@ -610,47 +804,77 @@ fn serve(mut conn: TcpStream) -> std::io::Result<()> {
     let path = parts.next().unwrap_or("");
     let Some(p) = proxy() else { return Ok(()) };
     let Some(path) = strip_token(path, &p.token) else {
-        return conn.write_all(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        return conn.write_all(
+            b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        );
     };
     if crate::perf::on() {
         eprintln!("[proxy] {method} {path} range={range:?}");
     }
-    let lookup =|rest: &str| -> Option<String> {
+    let lookup = |rest: &str| -> Option<String> {
         let id: u64 = rest.split(['?', '.']).next()?.parse().ok()?;
         p.streams.lock().get(&id).map(|e| e.url.clone())
     };
     if let Some(rest) = path.strip_prefix("/h/") {
         let query = rest.split_once('?').map(|q| q.1).unwrap_or("");
-        let param = |k: &str| query.split('&').find_map(|kv| kv.strip_prefix(k).and_then(|v| v.strip_prefix('=')));
+        let param = |k: &str| {
+            query
+                .split('&')
+                .find_map(|kv| kv.strip_prefix(k).and_then(|v| v.strip_prefix('=')))
+        };
         let max = param("max").and_then(|m| m.parse().ok()).unwrap_or(0);
         let audio = param("audio").map(crate::api::http::urldecode);
         return match lookup(rest) {
-            Some(url) => serve_playlist(&mut conn, p, &url, max, audio.as_deref(), param("avc") == Some("1")),
-            None => conn.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"),
+            Some(url) => serve_playlist(
+                &mut conn,
+                p,
+                &url,
+                max,
+                audio.as_deref(),
+                param("avc") == Some("1"),
+            ),
+            None => conn.write_all(
+                b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            ),
         };
     }
     if let Some(rest) = path.strip_prefix("/c/") {
-        let id = rest.strip_suffix(".vtt").and_then(|s| s.parse::<u64>().ok());
+        let id = rest
+            .strip_suffix(".vtt")
+            .and_then(|s| s.parse::<u64>().ok());
         let url = id.and_then(|id| p.streams.lock().get(&id).map(|e| e.url.clone()));
         return match (id, url) {
             (Some(id), Some(url)) => match caption_body(id, &url) {
-                Some(body) => super::captions::write_http_response(&mut conn, &body, range, method == "HEAD"),
+                Some(body) => {
+                    super::captions::write_http_response(&mut conn, &body, range, method == "HEAD")
+                }
                 // A failed normalization fetch should not disable captions.
                 None => serve_pass(&mut conn, &url, range, method == "HEAD"),
             },
-            _ => conn.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"),
+            _ => conn.write_all(
+                b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            ),
         };
     }
     if let Some(rest) = path.strip_prefix("/p/") {
         return match lookup(rest) {
             Some(url) => serve_pass(&mut conn, &url, range, method == "HEAD"),
-            None => conn.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"),
+            None => conn.write_all(
+                b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            ),
         };
     }
     let id: Option<u64> = path.strip_prefix("/s/").and_then(|s| s.parse().ok());
-    let entry = id.and_then(|id| p.streams.lock().get(&id).map(|e| (e.url.clone(), e.len, e.mime.clone(), e.added)));
+    let entry = id.and_then(|id| {
+        p.streams
+            .lock()
+            .get(&id)
+            .map(|e| (e.url.clone(), e.len, e.mime.clone(), e.added))
+    });
     let Some((url, mut len, mime, added)) = entry else {
-        conn.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")?;
+        conn.write_all(
+            b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        )?;
         return Ok(());
     };
     let cached = super::shorts_preload::cached(&url);
@@ -663,15 +887,23 @@ fn serve(mut conn: TcpStream) -> std::io::Result<()> {
         }
     }
     let Some(total) = len else {
-        conn.write_all(b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")?;
+        conn.write_all(
+            b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        )?;
         return Ok(());
     };
     let (start, end) = match range {
-        Some((a, b)) => (a.min(total), b.unwrap_or(total.saturating_sub(1)).min(total.saturating_sub(1))),
+        Some((a, b)) => (
+            a.min(total),
+            b.unwrap_or(total.saturating_sub(1))
+                .min(total.saturating_sub(1)),
+        ),
         None => (0, total.saturating_sub(1)),
     };
     if start >= total || end < start {
-        let h = format!("HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */{total}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        let h = format!(
+            "HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */{total}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        );
         conn.write_all(h.as_bytes())?;
         return Ok(());
     }
@@ -681,14 +913,18 @@ fn serve(mut conn: TcpStream) -> std::io::Result<()> {
             "HTTP/1.1 206 Partial Content\r\nContent-Type: {mime}\r\nAccept-Ranges: bytes\r\nContent-Range: bytes {start}-{end}/{total}\r\nContent-Length: {body_len}\r\nConnection: close\r\n\r\n"
         )
     } else {
-        format!("HTTP/1.1 200 OK\r\nContent-Type: {mime}\r\nAccept-Ranges: bytes\r\nContent-Length: {body_len}\r\nConnection: close\r\n\r\n")
+        format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: {mime}\r\nAccept-Ranges: bytes\r\nContent-Length: {body_len}\r\nConnection: close\r\n\r\n"
+        )
     };
     conn.write_all(head.as_bytes())?;
     if method == "HEAD" {
         return Ok(());
     }
     let mut pos = start;
-    if let Some(media) = cached.filter(|media| media.total == total && start < media.bytes.len() as u64) {
+    if let Some(media) =
+        cached.filter(|media| media.total == total && start < media.bytes.len() as u64)
+    {
         let stop = (end + 1).min(media.bytes.len() as u64);
         conn.write_all(&media.bytes[start as usize..stop as usize])?;
         media.record_served(stop - start);
@@ -704,7 +940,8 @@ fn serve(mut conn: TcpStream) -> std::io::Result<()> {
         let chunk_end = pos.saturating_add(size - 1).min(end);
         let mut attempt = 0;
         loop {
-            let resp = upcoming.take()
+            let resp = upcoming
+                .take()
                 .filter(|(start, _)| *start == pos)
                 .and_then(|(_, task)| task.join().ok())
                 .unwrap_or_else(|| fetch_range(&url, pos, chunk_end));
@@ -722,8 +959,10 @@ fn serve(mut conn: TcpStream) -> std::io::Result<()> {
                         let start = chunk_end + 1;
                         let stop = chunk_end.saturating_add(CHUNK).min(end);
                         let url = url.clone();
-                        upcoming = std::thread::Builder::new().spawn(move || fetch_range(&url, start, stop))
-                            .ok().map(|task| (start, task));
+                        upcoming = std::thread::Builder::new()
+                            .spawn(move || fetch_range(&url, start, stop))
+                            .ok()
+                            .map(|task| (start, task));
                     }
                     let mut body = r.into_body().into_reader();
                     loop {
@@ -803,7 +1042,13 @@ const OPENING_SEGMENTS: usize = 3;
 const OPENING_LIMIT: usize = 32 << 20;
 
 /// Starts fetching what mpv will ask for first when it opens `master_url`.
-pub(super) fn prefetch_opening(master_url: &str, max_height: u32, audio: Option<&str>, prefer_avc: bool, start: f64) {
+pub(super) fn prefetch_opening(
+    master_url: &str,
+    max_height: u32,
+    audio: Option<&str>,
+    prefer_avc: bool,
+    start: f64,
+) {
     let generation = {
         let mut o = OPENING.lock();
         let o = o.get_or_insert_with(Opening::default);
@@ -825,23 +1070,47 @@ pub(super) fn prefetch_opening(master_url: &str, max_height: u32, audio: Option<
     let master_url = master_url.to_owned();
     let audio = audio.map(str::to_owned);
     std::thread::spawn(move || {
-        let master = PLAYLISTS.lock().iter().find(|(key, _)| *key == master_url).map(|(_, t)| t.clone()).or_else(|| fetch_text(&master_url));
+        let master = PLAYLISTS
+            .lock()
+            .iter()
+            .find(|(key, _)| *key == master_url)
+            .map(|(_, t)| t.clone())
+            .or_else(|| fetch_text(&master_url));
         let Some(master) = master else { return };
-        let Some(selected) = select_master(&master, max_height, audio.as_deref(), prefer_avc) else { return };
+        let Some(selected) = select_master(&master, max_height, audio.as_deref(), prefer_avc)
+        else {
+            return;
+        };
         for uri in rendition_uris(&selected) {
-            let Some(url) = playlist_url(&master_url, &uri) else { continue };
+            let Some(url) = playlist_url(&master_url, &uri) else {
+                continue;
+            };
             if !claim(generation, &url) {
                 continue;
             }
             std::thread::spawn(move || {
                 let text = fetch_text(&url);
-                finish(generation, &url, text.as_ref().map(|t| (Arc::<[u8]>::from(t.as_bytes()), Arc::from("application/vnd.apple.mpegurl"))));
+                finish(
+                    generation,
+                    &url,
+                    text.as_ref().map(|t| {
+                        (
+                            Arc::<[u8]>::from(t.as_bytes()),
+                            Arc::from("application/vnd.apple.mpegurl"),
+                        )
+                    }),
+                );
                 let Some(text) = text else { return };
                 // byte-range playlists share one file: leave those to mpv
-                if text.contains("#EXT-X-BYTERANGE") || !text.lines().any(|l| l.trim() == "#EXT-X-ENDLIST") {
+                if text.contains("#EXT-X-BYTERANGE")
+                    || !text.lines().any(|l| l.trim() == "#EXT-X-ENDLIST")
+                {
                     return;
                 }
-                for media in opening_media(&text, start).into_iter().filter_map(|u| playlist_url(&url, &u)) {
+                for media in opening_media(&text, start)
+                    .into_iter()
+                    .filter_map(|u| playlist_url(&url, &u))
+                {
                     if !claim(generation, &media) {
                         continue;
                     }
@@ -868,7 +1137,11 @@ fn opening_media(text: &str, start: f64) -> Vec<String> {
         if line.starts_with("#EXT-X-MAP:") {
             out.extend(hls_attr(line, "URI"));
         } else if let Some(d) = line.strip_prefix("#EXTINF:") {
-            duration = d.split(',').next().and_then(|d| d.trim().parse::<f64>().ok()).unwrap_or(0.0);
+            duration = d
+                .split(',')
+                .next()
+                .and_then(|d| d.trim().parse::<f64>().ok())
+                .unwrap_or(0.0);
         } else if !line.is_empty() && !line.starts_with('#') {
             let end = at + duration;
             at = end;
@@ -906,7 +1179,12 @@ fn rendition_uris(selected: &str) -> Vec<String> {
 
 fn claim(generation: u64, url: &str) -> bool {
     let mut o = OPENING.lock();
-    let Some(o) = o.as_mut().filter(|o| o.generation == generation && o.bytes < OPENING_LIMIT) else { return false };
+    let Some(o) = o
+        .as_mut()
+        .filter(|o| o.generation == generation && o.bytes < OPENING_LIMIT)
+    else {
+        return false;
+    };
     if o.slots.contains_key(url) {
         return false;
     }
@@ -941,7 +1219,9 @@ fn take_opening(url: &str) -> Option<Body> {
             Slot::Pending => {}
             Slot::Failed => return None,
             Slot::Ready(_) => {
-                let Some(Slot::Ready(body)) = state.slots.remove(url) else { return None };
+                let Some(Slot::Ready(body)) = state.slots.remove(url) else {
+                    return None;
+                };
                 state.bytes = state.bytes.saturating_sub(body.0.len());
                 if crate::perf::on() {
                     eprintln!("[proxy] opening prefetch served {} bytes", body.0.len());
@@ -969,11 +1249,22 @@ fn fetch_bytes(url: &str) -> Option<Body> {
         if attempt > 0 {
             std::thread::sleep(std::time::Duration::from_millis(300 * attempt));
         }
-        let Ok(mut r) = agent().get(url).header("User-Agent", crate::api::http::BROWSER_UA).call() else { continue };
+        let Ok(mut r) = agent()
+            .get(url)
+            .header("User-Agent", crate::api::http::BROWSER_UA)
+            .call()
+        else {
+            continue;
+        };
         if r.status().as_u16() >= 400 {
             continue;
         }
-        let mime: Arc<str> = r.headers().get("content-type").and_then(|v| v.to_str().ok()).unwrap_or("application/octet-stream").into();
+        let mime: Arc<str> = r
+            .headers()
+            .get("content-type")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("application/octet-stream")
+            .into();
         if let Ok(body) = r.body_mut().with_config().limit(32 << 20).read_to_vec() {
             return Some((body.into(), mime));
         }
@@ -1002,12 +1293,18 @@ s4.ts
 
     #[test]
     fn from_the_start_takes_the_init_and_first_segments() {
-        assert_eq!(opening_media(PLAYLIST, 0.0), ["init.mp4", "s0.ts", "s1.ts", "s2.ts"]);
+        assert_eq!(
+            opening_media(PLAYLIST, 0.0),
+            ["init.mp4", "s0.ts", "s1.ts", "s2.ts"]
+        );
     }
 
     #[test]
     fn resuming_takes_the_first_segment_and_the_ones_at_the_position() {
-        assert_eq!(opening_media(PLAYLIST, 12.0), ["init.mp4", "s0.ts", "s2.ts", "s3.ts", "s4.ts"]);
+        assert_eq!(
+            opening_media(PLAYLIST, 12.0),
+            ["init.mp4", "s0.ts", "s2.ts", "s3.ts", "s4.ts"]
+        );
     }
 }
 
@@ -1027,7 +1324,9 @@ mod token_tests {
     fn local_pass_proxies_only_http_urls_with_secret() {
         assert_eq!(super::local_pass("/tmp/local.vtt"), "/tmp/local.vtt");
         let proxied = super::local_pass("https://www.youtube.com/api/timedtext?v=abc");
-        let rest = proxied.strip_prefix("http://127.0.0.1:").expect("loopback url");
+        let rest = proxied
+            .strip_prefix("http://127.0.0.1:")
+            .expect("loopback url");
         let path = rest.split_once('/').expect("path").1;
         let (token, tail) = path.split_once('/').expect("token prefix");
         assert_eq!(token.len(), 48, "48-hex-char session secret");
@@ -1041,7 +1340,9 @@ mod range_prefetch_tests {
     use std::time::{Duration, Instant};
 
     fn request(socket: &TcpStream) -> String {
-        socket.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+        socket
+            .set_read_timeout(Some(Duration::from_secs(3)))
+            .unwrap();
         let mut reader = BufReader::new(socket);
         let mut request = String::new();
         while !request.ends_with("\r\n\r\n") {
@@ -1066,28 +1367,49 @@ mod range_prefetch_tests {
             let second = loop {
                 match upstream.accept() {
                     Ok((socket, _)) => break Some(socket),
-                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock && Instant::now() < deadline => {
+                    Err(e)
+                        if e.kind() == std::io::ErrorKind::WouldBlock
+                            && Instant::now() < deadline =>
+                    {
                         std::thread::sleep(Duration::from_millis(10));
                     }
                     Err(_) => break None,
                 }
             };
-            let Some(mut second) = second else { return false };
-            assert!(request(&second).contains(&format!("range: bytes={FIRST_CHUNK}-{}", total - 1)));
+            let Some(mut second) = second else {
+                return false;
+            };
+            assert!(
+                request(&second).contains(&format!("range: bytes={FIRST_CHUNK}-{}", total - 1))
+            );
             second.write_all(b"HTTP/1.1 206 Partial Content\r\nContent-Length: 3\r\nConnection: close\r\n\r\nend").unwrap();
             first.write_all(&vec![b'a'; FIRST_CHUNK as usize]).unwrap();
             true
         });
         let mut client = TcpStream::connect(("127.0.0.1", proxy.port)).unwrap();
-        client.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
-        write!(client, "GET /{}/s/{id} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n", proxy.token).unwrap();
+        client
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        write!(
+            client,
+            "GET /{}/s/{id} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n",
+            proxy.token
+        )
+        .unwrap();
         let mut result = Vec::new();
         let bytes = client.read_to_end(&mut result);
-        assert!(server.join().unwrap(), "next request started after the first body");
+        assert!(
+            server.join().unwrap(),
+            "next request started after the first body"
+        );
         bytes.unwrap();
         let body = result.windows(4).position(|w| w == b"\r\n\r\n").unwrap() + 4;
         assert_eq!(result.len() - body, total as usize);
-        assert!(result[body..body + FIRST_CHUNK as usize].iter().all(|&b| b == b'a'));
+        assert!(
+            result[body..body + FIRST_CHUNK as usize]
+                .iter()
+                .all(|&b| b == b'a')
+        );
         assert!(result.ends_with(b"end"));
     }
 }
@@ -1097,8 +1419,15 @@ mod live_proxy_tests {
     use std::io::Read;
 
     fn get(url: &str) -> (u16, usize) {
-        let agent: ureq::Agent = ureq::Agent::config_builder().http_status_as_error(false).build().into();
-        let mut r = agent.get(url).header("Range", "bytes=0-65535").call().unwrap();
+        let agent: ureq::Agent = ureq::Agent::config_builder()
+            .http_status_as_error(false)
+            .build()
+            .into();
+        let mut r = agent
+            .get(url)
+            .header("Range", "bytes=0-65535")
+            .call()
+            .unwrap();
         let status = r.status().as_u16();
         let mut buf = Vec::new();
         let _ = r.body_mut().as_reader().take(65536).read_to_end(&mut buf);
@@ -1119,7 +1448,11 @@ mod live_proxy_tests {
             };
             assert!(url.starts_with("http://127.0.0.1:"), "{url}");
             let (status, n) = get(&url);
-            eprintln!("{id}: {} via {} -> {status}, {n} bytes", info.source, &url[..url.len().min(90)]);
+            eprintln!(
+                "{id}: {} via {} -> {status}, {n} bytes",
+                info.source,
+                &url[..url.len().min(90)]
+            );
             assert!((200..300).contains(&status) && n > 0, "{id}: {status}");
             // the same path without the secret
             let p = super::proxy().unwrap();
@@ -1129,8 +1462,17 @@ mod live_proxy_tests {
     }
 
     fn text(url: &str) -> String {
-        let agent: ureq::Agent = ureq::Agent::config_builder().http_status_as_error(false).build().into();
-        agent.get(url).call().unwrap().body_mut().read_to_string().unwrap()
+        let agent: ureq::Agent = ureq::Agent::config_builder()
+            .http_status_as_error(false)
+            .build()
+            .into();
+        agent
+            .get(url)
+            .call()
+            .unwrap()
+            .body_mut()
+            .read_to_string()
+            .unwrap()
     }
 
     /// A 4K video (VID overrides it): its segments are bigger than the socket
@@ -1138,7 +1480,10 @@ mod live_proxy_tests {
     fn hls_4k_master() -> (String, String) {
         let id = std::env::var("VID").unwrap_or_else(|_| "LXb3EKWsInQ".into());
         let info = crate::api::streams::get_streams(&id).unwrap();
-        (id, super::local_hls(info.hls_url.as_deref().expect("an HLS stream"), 2160, None))
+        (
+            id,
+            super::local_hls(info.hls_url.as_deref().expect("an HLS stream"), 2160, None),
+        )
     }
 
     /// A reader that pauses part-way through a segment for longer than the
@@ -1147,17 +1492,46 @@ mod live_proxy_tests {
     #[ignore = "network, ~45 s"]
     fn hls_segment_survives_a_paused_reader() {
         let (id, master) = hls_4k_master();
-        let variant = text(&master).lines().filter(|l| l.contains("/h/")).last().expect("variant").to_string();
-        let seg = text(&variant).lines().filter(|l| l.contains("/p/")).nth(3).expect("segment").to_string();
-        let agent: ureq::Agent = ureq::Agent::config_builder().http_status_as_error(false).build().into();
-        let full = agent.get(&seg).call().unwrap().body_mut().with_config().limit(256 << 20).read_to_vec().unwrap();
-        assert!(full.len() > 8 << 20, "segment too small to block the proxy: {}", full.len());
+        let variant = text(&master)
+            .lines()
+            .filter(|l| l.contains("/h/"))
+            .last()
+            .expect("variant")
+            .to_string();
+        let seg = text(&variant)
+            .lines()
+            .filter(|l| l.contains("/p/"))
+            .nth(3)
+            .expect("segment")
+            .to_string();
+        let agent: ureq::Agent = ureq::Agent::config_builder()
+            .http_status_as_error(false)
+            .build()
+            .into();
+        let full = agent
+            .get(&seg)
+            .call()
+            .unwrap()
+            .body_mut()
+            .with_config()
+            .limit(256 << 20)
+            .read_to_vec()
+            .unwrap();
+        assert!(
+            full.len() > 8 << 20,
+            "segment too small to block the proxy: {}",
+            full.len()
+        );
         let mut r = agent.get(&seg).call().unwrap().into_body().into_reader();
         let mut slow = vec![0u8; 64 * 1024];
         r.read_exact(&mut slow).unwrap();
         std::thread::sleep(std::time::Duration::from_secs(40));
         let rest = r.read_to_end(&mut slow);
-        eprintln!("{id}: segment {} bytes, paused read got {} ({rest:?})", full.len(), slow.len());
+        eprintln!(
+            "{id}: segment {} bytes, paused read got {} ({rest:?})",
+            full.len(),
+            slow.len()
+        );
         assert!(slow == full, "the paused read lost part of the segment");
     }
 
@@ -1169,7 +1543,8 @@ mod live_proxy_tests {
     fn mpv_plays_on_after_a_long_pause() {
         use std::time::{Duration, Instant};
         let (id, master) = hls_4k_master();
-        let log = std::env::temp_dir().join(format!("streamtube-pause-test-{}.log", std::process::id()));
+        let log =
+            std::env::temp_dir().join(format!("streamtube-pause-test-{}.log", std::process::id()));
         let frames = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
         let counter = frames.clone();
         let mpv = crate::player::mpv::Mpv::new(
@@ -1194,7 +1569,11 @@ mod live_proxy_tests {
         .expect("libmpv");
         mpv.set_render_size(64, 36);
         mpv.command_sync(&["loadfile", &master]).unwrap();
-        let time = || mpv.get_string("time-pos").and_then(|t| t.parse::<f64>().ok()).unwrap_or(0.0);
+        let time = || {
+            mpv.get_string("time-pos")
+                .and_then(|t| t.parse::<f64>().ok())
+                .unwrap_or(0.0)
+        };
         let until = |secs: f64, limit: u64| {
             let end = Instant::now() + Duration::from_secs(limit);
             while time() < secs && Instant::now() < end {
@@ -1215,11 +1594,29 @@ mod live_proxy_tests {
         let log_text = std::fs::read_to_string(&log).unwrap_or_default();
         let broken = log_text
             .lines()
-            .filter(|l| l.contains("Error while decoding") || l.contains("Invalid frame marker") || l.contains("video EOF"))
+            .filter(|l| {
+                l.contains("Error while decoding")
+                    || l.contains("Invalid frame marker")
+                    || l.contains("video EOF")
+            })
             .count();
-        eprintln!("{id}: paused at {paused_at:.1}s, reached {reached:.1}s, {after} frames after resuming, {broken} decode-error/EOF lines, log {}", log.display());
-        assert!(reached >= paused_at + 45.0, "playback stopped at {reached:.1}s");
-        assert_eq!(broken, 0, "the video broke after the pause, see {}", log.display());
-        assert!(after > 45 * 20, "only {after} video frames in 45 s after resuming");
+        eprintln!(
+            "{id}: paused at {paused_at:.1}s, reached {reached:.1}s, {after} frames after resuming, {broken} decode-error/EOF lines, log {}",
+            log.display()
+        );
+        assert!(
+            reached >= paused_at + 45.0,
+            "playback stopped at {reached:.1}s"
+        );
+        assert_eq!(
+            broken,
+            0,
+            "the video broke after the pause, see {}",
+            log.display()
+        );
+        assert!(
+            after > 45 * 20,
+            "only {after} video frames in 45 s after resuming"
+        );
     }
 }

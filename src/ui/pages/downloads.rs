@@ -11,7 +11,9 @@ pub struct DownloadsPage {
 
 impl DownloadsPage {
     pub fn new(_window: &mut Window, _cx: &mut Context<Self>) -> Self {
-        Self { scroll: ScrollHandle::new() }
+        Self {
+            scroll: ScrollHandle::new(),
+        }
     }
 }
 
@@ -28,12 +30,23 @@ impl Render for DownloadsPage {
             let vid = j.video.id.clone();
             let (status, color): (String, Hsla) = match &j.status {
                 JobStatus::Queued => (t("Queued").into(), p.text2),
-                JobStatus::Running => (if j.detail.is_empty() { t("Starting…").into() } else { j.detail.clone() }, p.text2),
+                JobStatus::Running => (
+                    if j.detail.is_empty() {
+                        t("Starting…").into()
+                    } else {
+                        j.detail.clone()
+                    },
+                    p.text2,
+                ),
                 JobStatus::Done(path) => (tf!("Saved to {0}", path), rgb(0x2ba640).into()),
                 JobStatus::Failed(e) => (tf!("Failed: {0}", e), rgb(0xff4e45).into()),
                 JobStatus::Cancelled => (t("Cancelled").into(), p.text3),
             };
-            let done_path = if let JobStatus::Done(path) = &j.status { Some(path.clone()) } else { None };
+            let done_path = if let JobStatus::Done(path) = &j.status {
+                Some(path.clone())
+            } else {
+                None
+            };
             let running = matches!(j.status, JobStatus::Running | JobStatus::Queued);
             list = list.child(
                 div()
@@ -51,8 +64,24 @@ impl Render for DownloadsPage {
                             .h(px(90.))
                             .overflow_hidden()
                             .cursor_pointer()
-                            .on_click(move |_, window, cx| navigate(Route::Watch { id: vid.clone(), playlist: None, start: None }, window, cx))
-                            .child(img(SharedString::from(j.video.thumbnail.clone())).size_full().aspect_ratio(16. / 9.).rounded(radius).object_fit(ObjectFit::Cover)),
+                            .on_click(move |_, window, cx| {
+                                navigate(
+                                    Route::Watch {
+                                        id: vid.clone(),
+                                        playlist: None,
+                                        start: None,
+                                    },
+                                    window,
+                                    cx,
+                                )
+                            })
+                            .child(
+                                img(SharedString::from(j.video.thumbnail.clone()))
+                                    .size_full()
+                                    .aspect_ratio(16. / 9.)
+                                    .rounded(radius)
+                                    .object_fit(ObjectFit::Cover),
+                            ),
                     )
                     .child(
                         div()
@@ -61,21 +90,84 @@ impl Render for DownloadsPage {
                             .flex_1()
                             .min_w_0()
                             .gap_2()
-                            .child(selectable_text(SharedString::from(format!("dl-title-{id}")), j.video.title.clone()).text_base().font_weight(FontWeight::SEMIBOLD).text_color(p.text).truncate())
-                            .child(selectable_text(SharedString::from(format!("dl-meta-{id}")), tf!("{0}, format {1}", j.video.channel_name, j.format)).text_xs().text_color(p.text2))
+                            .child(
+                                selectable_text(
+                                    SharedString::from(format!("dl-title-{id}")),
+                                    j.video.title.clone(),
+                                )
+                                .text_base()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(p.text)
+                                .truncate(),
+                            )
+                            .child(
+                                selectable_text(
+                                    SharedString::from(format!("dl-meta-{id}")),
+                                    tf!("{0}, format {1}", j.video.channel_name, j.format),
+                                )
+                                .text_xs()
+                                .text_color(p.text2),
+                            )
                             .when(running, |d| {
-                                d.child(div().w_full().h(px(4.)).rounded_full().bg(p.hover).child(div().h_full().rounded_full().w(relative(j.progress.clamp(0.0, 1.0))).bg(p.accent)))
+                                d.child(
+                                    div().w_full().h(px(4.)).rounded_full().bg(p.hover).child(
+                                        div()
+                                            .h_full()
+                                            .rounded_full()
+                                            .w(relative(j.progress.clamp(0.0, 1.0)))
+                                            .bg(p.accent),
+                                    ),
+                                )
                             })
-                            .child(selectable_text(SharedString::from(format!("dl-status-{id}")), status).text_xs().text_color(color).truncate()),
+                            .child(
+                                selectable_text(
+                                    SharedString::from(format!("dl-status-{id}")),
+                                    status,
+                                )
+                                .text_xs()
+                                .text_color(color)
+                                .truncate(),
+                            ),
                     )
-                    .when(running, |d| d.child(pill(SharedString::from(format!("dlc-{id}")), Some("x"), "Cancel", cx).on_click(move |_, _, cx| crate::downloads::cancel(id, cx))))
+                    .when(running, |d| {
+                        d.child(
+                            pill(
+                                SharedString::from(format!("dlc-{id}")),
+                                Some("x"),
+                                "Cancel",
+                                cx,
+                            )
+                            .on_click(move |_, _, cx| crate::downloads::cancel(id, cx)),
+                        )
+                    })
                     .when_some(done_path, |d, path| {
                         let p2 = path.clone();
-                        d.child(pill(SharedString::from(format!("dlo-{id}")), Some("play"), "Open", cx).on_click(move |_, _, cx| crate::downloads::open_file(&path, cx)))
-                            .child(icon_button(SharedString::from(format!("dlf-{id}")), "folder-open", cx).on_click(move |_, _, cx| crate::ui::app::reveal_in_folder(&p2, cx)))
-                            .child(icon_button(SharedString::from(format!("dld-{id}")), "trash-2", cx).on_click(move |_, _, cx| crate::downloads::delete_file(id, cx)))
+                        d.child(
+                            pill(
+                                SharedString::from(format!("dlo-{id}")),
+                                Some("play"),
+                                "Open",
+                                cx,
+                            )
+                            .on_click(move |_, _, cx| crate::downloads::open_file(&path, cx)),
+                        )
+                        .child(
+                            icon_button(SharedString::from(format!("dlf-{id}")), "folder-open", cx)
+                                .on_click(move |_, _, cx| {
+                                    crate::ui::app::reveal_in_folder(&p2, cx)
+                                }),
+                        )
+                        .child(
+                            icon_button(SharedString::from(format!("dld-{id}")), "trash-2", cx)
+                                .on_click(move |_, _, cx| crate::downloads::delete_file(id, cx)),
+                        )
                     })
-                    .when(!running, |d| d.child(icon_button(SharedString::from(format!("dlr-{id}")), "x", cx).on_click(move |_, _, cx| crate::downloads::remove(id, cx)))),
+                    .when(!running, |d| {
+                        d.child(
+                            icon_button(SharedString::from(format!("dlr-{id}")), "x", cx)
+                                .on_click(move |_, _, cx| crate::downloads::remove(id, cx)),
+                        )
+                    }),
             );
         }
         if jobs.is_empty() {
