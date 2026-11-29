@@ -208,6 +208,7 @@ pub const REGIONS: &[(&str, &str)] = &[
     ("LK", "Sri Lanka"),
     ("MX", "Mexico"),
     ("MY", "Malaysia"),
+    ("MA", "Morocco"),
     ("NG", "Nigeria"),
     ("NL", "Netherlands"),
     ("NO", "Norway"),
