@@ -92,10 +92,14 @@ if MPV="$(find_mpv)"; then
         echo "    (dylibbundler not found; libmpv's own deps must come from Homebrew - see README)" >&2
     fi
     install_name_tool -id @rpath/libmpv.2.dylib "$FW/$MPVNAME" 2>/dev/null || true
-    install_name_tool -add_rpath @executable_path/../Frameworks "$EXE" 2>/dev/null || true
 else
     echo "warning: libmpv.2.dylib not found; app will need 'brew install mpv' at runtime" >&2
 fi
+
+# ---- dedup LC_RPATH (dyld aborts on duplicate rpaths) ----
+# dylibbundler adds @executable_path/../Frameworks/ repeatedly; cargo adds its own.
+python3 "$ROOT/scripts/macos_dedup_rpath.py" "$EXE" || true
+python3 "$ROOT/scripts/macos_dedup_rpath.py" "$FW/libmpv.2.dylib" 2>/dev/null || true
 
 # ---- code signing ----
 echo "==> codesign (identity: $IDENTITY)"
