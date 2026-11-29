@@ -90,7 +90,9 @@ pub fn scroll_viewport<H: PageScrollHandle + Clone + 'static, E: IntoElement>(
         .size_full()
         .overflow_hidden()
         // Update the scroll position before the content reads it for this frame.
-        .child(smooth_scroll(id, shared))
+        .when(!cfg!(target_os = "macos"), |page| {
+            page.child(smooth_scroll(id, shared))
+        })
         .child(content)
         // Keep the scrollbar overlay in viewport coordinates as the content moves underneath it.
         .when(!window.is_inspector_picking(cx), |page| {
@@ -233,6 +235,8 @@ fn smooth_scroll(id: &'static str, handle: Rc<dyn PageScrollHandle>) -> impl Int
                     st.target += moved * WHEEL_BOOST;
                 }
                 st.target = st.target.clamp(-max.max(0.0), 0.0);
+                // never let the eased position drift past either edge
+                st.shown = st.shown.clamp(-max.max(0.0), 0.0);
                 let gap = st.target - st.shown;
                 if gap.abs() < 0.5 {
                     st.shown = st.target;
@@ -280,7 +284,11 @@ pub fn nested_scroll(id: impl Into<ElementId>, list: impl IntoElement) -> Statef
 /// True when the scroll position is within `margin` of the bottom, or when the
 /// page is laid out but its content doesn't fill it (nothing to scroll yet).
 fn scroll_limit(handle: &dyn ScrollbarHandle) -> Pixels {
-    (handle.content_size().height - handle.viewport_bounds().size.height).max(px(0.))
+    let content = f32::from(handle.content_size().height);
+    let viewport = f32::from(handle.viewport_bounds().size.height);
+    let max = (content - viewport).max(0.0);
+    // never propagate a NaN/inf scroll limit; it would clamp the offset to a bad edge
+    if max.is_finite() { px(max) } else { px(0.) }
 }
 
 pub fn near_bottom(handle: &impl ScrollbarHandle, margin: f32) -> bool {

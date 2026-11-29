@@ -3739,6 +3739,7 @@ impl AppView {
             .flex_none()
             .w(px(232.))
             .h_full()
+            .min_h_0()
             .px_2()
             .pt_1()
             .pb_4()
