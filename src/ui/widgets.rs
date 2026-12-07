@@ -845,7 +845,13 @@ pub fn first_timestamp(text: &str) -> Option<f64> {
 /// A row of chips that scrolls sideways when it doesn't fit (the mouse wheel scrolls it
 /// too), with youtube.com's arrow buttons over whichever end has more to show. `view` is
 /// the view that draws the row: an arrow click redraws it so the arrows follow.
-pub fn chip_row(id: &'static str, scroll: &ScrollHandle, chips: Vec<AnyElement>, view: EntityId, cx: &App) -> Div {
+pub fn chip_row(
+    id: &'static str,
+    scroll: &ScrollHandle,
+    chips: Vec<AnyElement>,
+    view: EntityId,
+    cx: &App,
+) -> Div {
     let p = pal(cx);
     let scrolled = -scroll.offset().x;
     let max = scroll.max_offset().x;
@@ -861,12 +867,28 @@ pub fn chip_row(id: &'static str, scroll: &ScrollHandle, chips: Vec<AnyElement>,
             .items_center()
             // the faded chips under the arrow aren't clickable (the wheel still scrolls them)
             .block_mouse_except_scroll()
-            .when(left, |d| d.left_0().justify_start().pl_2().bg(linear_gradient(90., linear_color_stop(p.bg, 0.5), linear_color_stop(fade, 1.))))
-            .when(!left, |d| d.right_0().justify_end().pr_2().bg(linear_gradient(90., linear_color_stop(fade, 0.), linear_color_stop(p.bg, 0.5))))
+            .when(left, |d| {
+                d.left_0().justify_start().pl_2().bg(linear_gradient(
+                    90.,
+                    linear_color_stop(p.bg, 0.5),
+                    linear_color_stop(fade, 1.),
+                ))
+            })
+            .when(!left, |d| {
+                d.right_0().justify_end().pr_2().bg(linear_gradient(
+                    90.,
+                    linear_color_stop(fade, 0.),
+                    linear_color_stop(p.bg, 0.5),
+                ))
+            })
             .child(
                 icon_button(
                     SharedString::from(format!("{id}-{}", if left { "left" } else { "right" })),
-                    if left { "chevron-left" } else { "chevron-right" },
+                    if left {
+                        "chevron-left"
+                    } else {
+                        "chevron-right"
+                    },
                     cx,
                 )
                 .on_click(move |_, _, cx| {
@@ -874,7 +896,11 @@ pub fn chip_row(id: &'static str, scroll: &ScrollHandle, chips: Vec<AnyElement>,
                     let step = (scroll.bounds().size.width - px(160.)).max(px(160.));
                     let at = scroll.offset();
                     let max = scroll.max_offset().x;
-                    let x = if left { (at.x + step).min(px(0.)) } else { (at.x - step).max(-max) };
+                    let x = if left {
+                        (at.x + step).min(px(0.))
+                    } else {
+                        (at.x - step).max(-max)
+                    };
                     scroll.set_offset(point(x, at.y));
                     cx.notify(view);
                 }),
@@ -882,7 +908,16 @@ pub fn chip_row(id: &'static str, scroll: &ScrollHandle, chips: Vec<AnyElement>,
     };
     div()
         .relative()
-        .child(div().id(id).flex().gap_3().px_6().overflow_x_scroll().track_scroll(scroll).children(chips))
+        .child(
+            div()
+                .id(id)
+                .flex()
+                .gap_3()
+                .px_6()
+                .overflow_x_scroll()
+                .track_scroll(scroll)
+                .children(chips),
+        )
         .when(scrolled > px(1.), |d| d.child(arrow(true)))
         .when(scrolled < max - px(1.), |d| d.child(arrow(false)))
 }

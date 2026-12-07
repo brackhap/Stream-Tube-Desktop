@@ -25,7 +25,10 @@ static SWITCHED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::
 /// The address family new requests use: the "Use IPv4 only" setting, turned
 /// around while `switch_family` is in effect.
 pub fn family(settings: &crate::store::Settings) -> IpFamily {
-    match (settings.ipv4_only, SWITCHED.load(std::sync::atomic::Ordering::Relaxed)) {
+    match (
+        settings.ipv4_only,
+        SWITCHED.load(std::sync::atomic::Ordering::Relaxed),
+    ) {
         (false, false) => IpFamily::Any,
         (false, true) | (true, false) => IpFamily::Ipv4Only,
         (true, true) => IpFamily::Ipv6Only,
@@ -148,11 +151,30 @@ mod tests {
     #[test]
     fn reads_the_address_family_a_stream_url_is_bound_to() {
         use super::family_of_url;
-        assert_eq!(family_of_url("https://r1.googlevideo.com/videoplayback?expire=1&ip=90.231.8.221&id=x"), Some(IpFamily::Ipv4Only));
-        assert_eq!(family_of_url("https://r1.googlevideo.com/videoplayback?ip=2a02%3A1234%3A%3A1&id=x"), Some(IpFamily::Ipv6Only));
-        assert_eq!(family_of_url("https://manifest.googlevideo.com/api/manifest/hls_variant/expire/1/ip/2a02:1234::1/id/x/file/index.m3u8"), Some(IpFamily::Ipv6Only));
-        assert_eq!(family_of_url("https://manifest.googlevideo.com/api/manifest/hls_playlist/ip/90.231.8.221/itag/96/index.m3u8"), Some(IpFamily::Ipv4Only));
-        assert_eq!(family_of_url("https://www.youtube.com/api/timedtext?v=x&lang=en"), None);
+        assert_eq!(
+            family_of_url("https://r1.googlevideo.com/videoplayback?expire=1&ip=90.231.8.221&id=x"),
+            Some(IpFamily::Ipv4Only)
+        );
+        assert_eq!(
+            family_of_url("https://r1.googlevideo.com/videoplayback?ip=2a02%3A1234%3A%3A1&id=x"),
+            Some(IpFamily::Ipv6Only)
+        );
+        assert_eq!(
+            family_of_url(
+                "https://manifest.googlevideo.com/api/manifest/hls_variant/expire/1/ip/2a02:1234::1/id/x/file/index.m3u8"
+            ),
+            Some(IpFamily::Ipv6Only)
+        );
+        assert_eq!(
+            family_of_url(
+                "https://manifest.googlevideo.com/api/manifest/hls_playlist/ip/90.231.8.221/itag/96/index.m3u8"
+            ),
+            Some(IpFamily::Ipv4Only)
+        );
+        assert_eq!(
+            family_of_url("https://www.youtube.com/api/timedtext?v=x&lang=en"),
+            None
+        );
         assert_eq!(family_of_url("https://example.com/?skip=1"), None);
     }
 

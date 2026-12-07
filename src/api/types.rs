@@ -261,9 +261,17 @@ impl Storyboard {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EndScreenTarget {
-    Video { id: String, playlist_id: Option<String> },
-    Playlist { id: String, video_id: Option<String> },
-    Channel { id: String },
+    Video {
+        id: String,
+        playlist_id: Option<String>,
+    },
+    Playlist {
+        id: String,
+        video_id: Option<String>,
+    },
+    Channel {
+        id: String,
+    },
 }
 
 #[derive(Clone, Debug)]

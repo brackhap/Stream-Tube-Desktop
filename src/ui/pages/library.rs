@@ -365,7 +365,11 @@ fn loading_row(cx: &App) -> Div {
 impl Render for HistoryPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if crate::incognito::active() {
-            return incognito_state("Watch and search history are paused while Incognito is on.", cx).into_any_element();
+            return incognito_state(
+                "Watch and search history are paused while Incognito is on.",
+                cx,
+            )
+            .into_any_element();
         }
         localize_placeholder(&self.filter, "Search history", window, cx);
         let p = pal(cx);
@@ -507,19 +511,20 @@ impl Render for HistoryPage {
                     cx.notify();
                 })),
             );
-        page_scroll("hist-scroll", &self.scroll).child(
-            div().flex().justify_center().px_6().pt_6().pb_24().child(
-                div()
-                    .w(width)
-                    .flex()
-                    .flex_col()
-                    .gap_4()
-                    .child(section_title(translate("History"), cx).text_3xl())
-                    .child(tabs)
-                    .child(div().flex().gap_8().child(list).child(side)),
-            ),
-        )
-        .into_any_element()
+        page_scroll("hist-scroll", &self.scroll)
+            .child(
+                div().flex().justify_center().px_6().pt_6().pb_24().child(
+                    div()
+                        .w(width)
+                        .flex()
+                        .flex_col()
+                        .gap_4()
+                        .child(section_title(translate("History"), cx).text_3xl())
+                        .child(tabs)
+                        .child(div().flex().gap_8().child(list).child(side)),
+                ),
+            )
+            .into_any_element()
     }
 }
 
@@ -556,7 +561,11 @@ impl LibraryPage {
 impl Render for LibraryPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if crate::incognito::active() {
-            return incognito_state("Playlists and history are hidden while Incognito is on.", cx).into_any_element();
+            return incognito_state(
+                "Playlists and history are hidden while Incognito is on.",
+                cx,
+            )
+            .into_any_element();
         }
         let p = pal(cx);
         let width = content_width(cx);
@@ -661,86 +670,87 @@ impl Render for LibraryPage {
             .map(|h| h.video)
             .collect();
         let (_, hw) = grid_columns(width, 220.0, window.rem_size());
-        page_scroll("lib-scroll", &self.scroll).child(
-            div()
-                .flex()
-                .flex_col()
-                .gap_10()
-                .px_6()
-                .pt_6()
-                .pb_24()
-                .when(!history.is_empty(), |d| {
-                    d.child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap_4()
-                            .child(
-                                div()
-                                    .flex()
-                                    .items_center()
-                                    .justify_between()
-                                    .child(section_title(translate("History"), cx))
-                                    .child(pill("lib-hist", None, "View all", cx).on_click(
-                                        |_, window, cx| navigate(Route::History, window, cx),
-                                    )),
-                            )
-                            .child(div().flex().gap_4().overflow_hidden().children(
-                                history.iter().take(6).map(|v| video_card(v, hw, true, cx)),
-                            )),
-                    )
-                })
-                .when_some(
-                    self.yt.as_ref().map(|l| match l {
-                        Load::Loading => spinner(cx).into_any_element(),
-                        Load::Error(e) => div()
-                            .text_sm()
-                            .text_color(p.text2)
-                            .child(tf!("Could not load your YouTube playlists: {0}", e))
-                            .into_any_element(),
-                        Load::Ready(l) if l.is_empty() => div()
-                            .text_sm()
-                            .text_color(p.text2)
-                            .child(translate("No playlists on your account yet"))
-                            .into_any_element(),
-                        Load::Ready(l) => {
-                            grid(l.iter().map(|pl| playlist_card(pl, w, cx)).collect(), width)
-                                .into_any_element()
-                        }
-                    }),
-                    |d, body| {
+        page_scroll("lib-scroll", &self.scroll)
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_10()
+                    .px_6()
+                    .pt_6()
+                    .pb_24()
+                    .when(!history.is_empty(), |d| {
                         d.child(
                             div()
                                 .flex()
                                 .flex_col()
                                 .gap_4()
-                                .child(section_title(translate("Your YouTube playlists"), cx))
-                                .child(body),
+                                .child(
+                                    div()
+                                        .flex()
+                                        .items_center()
+                                        .justify_between()
+                                        .child(section_title(translate("History"), cx))
+                                        .child(pill("lib-hist", None, "View all", cx).on_click(
+                                            |_, window, cx| navigate(Route::History, window, cx),
+                                        )),
+                                )
+                                .child(div().flex().gap_4().overflow_hidden().children(
+                                    history.iter().take(6).map(|v| video_card(v, hw, true, cx)),
+                                )),
                         )
-                    },
-                )
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap_4()
-                        .child(section_title(translate("On this computer"), cx))
-                        .child(grid(cards, width)),
-                )
-                .when(!saved.is_empty(), |d| {
-                    d.child(
+                    })
+                    .when_some(
+                        self.yt.as_ref().map(|l| match l {
+                            Load::Loading => spinner(cx).into_any_element(),
+                            Load::Error(e) => div()
+                                .text_sm()
+                                .text_color(p.text2)
+                                .child(tf!("Could not load your YouTube playlists: {0}", e))
+                                .into_any_element(),
+                            Load::Ready(l) if l.is_empty() => div()
+                                .text_sm()
+                                .text_color(p.text2)
+                                .child(translate("No playlists on your account yet"))
+                                .into_any_element(),
+                            Load::Ready(l) => {
+                                grid(l.iter().map(|pl| playlist_card(pl, w, cx)).collect(), width)
+                                    .into_any_element()
+                            }
+                        }),
+                        |d, body| {
+                            d.child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_4()
+                                    .child(section_title(translate("Your YouTube playlists"), cx))
+                                    .child(body),
+                            )
+                        },
+                    )
+                    .child(
                         div()
                             .flex()
                             .flex_col()
                             .gap_4()
-                            .child(section_title(translate("Saved playlists"), cx))
-                            .child(grid(
-                                saved.iter().map(|pl| playlist_card(pl, w, cx)).collect(),
-                                width,
-                            )),
+                            .child(section_title(translate("On this computer"), cx))
+                            .child(grid(cards, width)),
                     )
-                }),
-        )
-        .into_any_element()
+                    .when(!saved.is_empty(), |d| {
+                        d.child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap_4()
+                                .child(section_title(translate("Saved playlists"), cx))
+                                .child(grid(
+                                    saved.iter().map(|pl| playlist_card(pl, w, cx)).collect(),
+                                    width,
+                                )),
+                        )
+                    }),
+            )
+            .into_any_element()
     }
 }

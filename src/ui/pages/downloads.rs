@@ -22,7 +22,10 @@ impl Render for DownloadsPage {
         let p = pal(cx);
         // read, not `default_global` (that counts as a change and redrew the
         // window on every frame while this page was open)
-        let jobs = cx.try_global::<Downloads>().map(|d| d.jobs.lock().clone()).unwrap_or_default();
+        let jobs = cx
+            .try_global::<Downloads>()
+            .map(|d| d.jobs.lock().clone())
+            .unwrap_or_default();
         let dir = store::settings_snapshot().download_dir.clone();
         let ytdlp = crate::api::streams::ytdlp_path().is_some();
         let radius = rems(0.5 * thumbnail_corner_scale());

@@ -71,7 +71,8 @@ fn sign_in_url(user_code: &str) -> Url {
 fn state() -> &'static Mutex<Option<Stored>> {
     static S: std::sync::OnceLock<Mutex<Option<Stored>>> = std::sync::OnceLock::new();
     S.get_or_init(|| {
-        let mut stored: Option<Stored> = crate::store::kv_get("auth").and_then(|s| serde_json::from_str(&s).ok());
+        let mut stored: Option<Stored> =
+            crate::store::kv_get("auth").and_then(|s| serde_json::from_str(&s).ok());
         if let Some(s) = stored.as_mut().filter(|s| s.history_key.is_none()) {
             s.history_key = Some(rand::random());
             persist(&stored);
@@ -88,7 +89,11 @@ fn persist(s: &Option<Stored>) {
 }
 
 pub fn has_stored_account() -> bool {
-    state().lock().as_ref().map(|s| !s.refresh_token.is_empty()).unwrap_or(false)
+    state()
+        .lock()
+        .as_ref()
+        .map(|s| !s.refresh_token.is_empty())
+        .unwrap_or(false)
 }
 
 pub fn stored_account() -> Option<Account> {
@@ -139,8 +144,14 @@ mod sign_in_url_tests {
 
     #[test]
     fn opens_the_activation_page_with_the_code_filled_in() {
-        assert_eq!(sign_in_url("HDZ-QKX-JSMD").as_str(), "https://www.youtube.com/activate?user_code=HDZ-QKX-JSMD");
-        assert_eq!(sign_in_url("A&B C").as_str(), "https://www.youtube.com/activate?user_code=A%26B+C");
+        assert_eq!(
+            sign_in_url("HDZ-QKX-JSMD").as_str(),
+            "https://www.youtube.com/activate?user_code=HDZ-QKX-JSMD"
+        );
+        assert_eq!(
+            sign_in_url("A&B C").as_str(),
+            "https://www.youtube.com/activate?user_code=A%26B+C"
+        );
         assert_eq!(DeviceCode::manual_url(), "youtube.com/activate");
     }
 }
@@ -150,7 +161,9 @@ pub fn start_login() -> Result<DeviceCode> {
     let device_id: String = {
         use rand::Rng;
         let mut r = rand::rng();
-        (0..32).map(|_| format!("{:x}", r.random_range(0..16u8))).collect()
+        (0..32)
+            .map(|_| format!("{:x}", r.random_range(0..16u8)))
+            .collect()
     };
     let (_, v) = oauth_post(
         "https://www.youtube.com/o/oauth2/device/code",
@@ -215,7 +228,10 @@ pub fn poll_login(dc: &DeviceCode) -> Result<PollResult> {
             e => Err(anyhow!("Sign-in failed: {e}")),
         };
     }
-    let access = v.get("access_token").and_then(Value::as_str).ok_or_else(|| anyhow!("no access token"))?;
+    let access = v
+        .get("access_token")
+        .and_then(Value::as_str)
+        .ok_or_else(|| anyhow!("no access token"))?;
     let refresh = v
         .get("refresh_token")
         .and_then(Value::as_str)
@@ -223,7 +239,10 @@ pub fn poll_login(dc: &DeviceCode) -> Result<PollResult> {
         .ok_or_else(|| anyhow!("Sign-in failed: no refresh token"))?;
     let expires = v.get("expires_in").and_then(Value::as_i64).unwrap_or(3600);
     let expires_at = crate::api::json::now() + expires - 60;
-    let account = fetch_account(access).unwrap_or_else(|_| Account { name: "YouTube account".into(), ..Default::default() });
+    let account = fetch_account(access).unwrap_or_else(|_| Account {
+        name: "YouTube account".into(),
+        ..Default::default()
+    });
     Ok(PollResult::Approved(LoginGrant {
         access_token: access.to_string(),
         refresh_token: refresh.to_string(),
@@ -256,7 +275,9 @@ fn access_token_for(cur: Stored) -> Option<String> {
     if let Some(tok) = v.get("access_token").and_then(Value::as_str) {
         let exp = v.get("expires_in").and_then(Value::as_i64).unwrap_or(3600);
         let mut s = state().lock();
-        let st = s.as_mut().filter(|st| Arc::ptr_eq(&st.session, &cur.session))?;
+        let st = s
+            .as_mut()
+            .filter(|st| Arc::ptr_eq(&st.session, &cur.session))?;
         st.access_token = tok.to_string();
         st.expires_at = crate::api::json::now() + exp - 60;
         persist(&s);
@@ -265,7 +286,9 @@ fn access_token_for(cur: Stored) -> Option<String> {
     // the grant was revoked from the Google account page
     if status == 400 || status == 401 {
         let mut s = state().lock();
-        if s.as_ref().is_some_and(|st| Arc::ptr_eq(&st.session, &cur.session)) {
+        if s.as_ref()
+            .is_some_and(|st| Arc::ptr_eq(&st.session, &cur.session))
+        {
             *s = None;
             persist(&s);
         }
@@ -283,10 +306,20 @@ pub fn tv_call(endpoint: &str, body: Value) -> Result<Value> {
     tv_call_for_session(endpoint, body, None)
 }
 
-fn tv_call_for_session(endpoint: &str, mut body: Value, session: Option<&Arc<()>>) -> Result<Value> {
-    anyhow::ensure!(session.is_none_or(is_current_session), "YouTube account changed");
+fn tv_call_for_session(
+    endpoint: &str,
+    mut body: Value,
+    session: Option<&Arc<()>>,
+) -> Result<Value> {
+    anyhow::ensure!(
+        session.is_none_or(is_current_session),
+        "YouTube account changed"
+    );
     let token = access_token().ok_or_else(|| anyhow!("not signed in"))?;
-    anyhow::ensure!(session.is_none_or(is_current_session), "YouTube account changed");
+    anyhow::ensure!(
+        session.is_none_or(is_current_session),
+        "YouTube account changed"
+    );
     tv_call_with(&token, endpoint, body)
 }
 
@@ -319,7 +352,10 @@ impl HistorySession {
         }
         let active = state().lock();
         let s = active.as_ref().filter(|s| !s.refresh_token.is_empty())?;
-        Some(Self { identity: s.session.clone(), key: s.history_key? })
+        Some(Self {
+            identity: s.session.clone(),
+            key: s.history_key?,
+        })
     }
 
     pub(super) fn if_current<T>(&self, f: impl FnOnce() -> T) -> Option<T> {
@@ -327,43 +363,74 @@ impl HistorySession {
             return None;
         }
         let active = state().lock();
-        active.as_ref().filter(|s| Arc::ptr_eq(&s.session, &self.identity)).map(|_| f())
+        active
+            .as_ref()
+            .filter(|s| Arc::ptr_eq(&s.session, &self.identity))
+            .map(|_| f())
     }
 
     pub(super) fn access_token(&self) -> Result<String> {
         if crate::incognito::active() {
             return Err(anyhow!("not signed in"));
         }
-        let session = state().lock().as_ref().filter(|s| Arc::ptr_eq(&s.session, &self.identity)).cloned();
-        session.and_then(access_token_for).ok_or_else(|| anyhow!("not signed in"))
+        let session = state()
+            .lock()
+            .as_ref()
+            .filter(|s| Arc::ptr_eq(&s.session, &self.identity))
+            .cloned();
+        session
+            .and_then(access_token_for)
+            .ok_or_else(|| anyhow!("not signed in"))
     }
 
     pub(super) fn call(&self, endpoint: &str, body: Value) -> Result<Value> {
         let token = self.access_token()?;
-        anyhow::ensure!(self.if_current(|| ()).is_some(), "YouTube history account changed");
+        anyhow::ensure!(
+            self.if_current(|| ()).is_some(),
+            "YouTube history account changed"
+        );
         tv_call_with(&token, endpoint, body)
     }
 }
 
 fn fetch_account(token: &str) -> Result<Account> {
-    let r = tv_call_with(token, "account/accounts_list", json!({ "accountReadMask": { "returnOwner": true } }))?;
-    let item = crate::api::json::find(&r, "accountItem").or_else(|| crate::api::json::find(&r, "accountItemRenderer")).unwrap_or(&r);
+    let r = tv_call_with(
+        token,
+        "account/accounts_list",
+        json!({ "accountReadMask": { "returnOwner": true } }),
+    )?;
+    let item = crate::api::json::find(&r, "accountItem")
+        .or_else(|| crate::api::json::find(&r, "accountItemRenderer"))
+        .unwrap_or(&r);
     let name = item
         .get("accountName")
         .map(crate::api::json::text)
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "YouTube account".into());
-    let handle = item.get("channelHandle").map(crate::api::json::text).filter(|s| !s.is_empty());
-    let avatar = item.get("accountPhoto").and_then(crate::api::json::best_thumb);
-    Ok(Account { name, handle, avatar })
+    let handle = item
+        .get("channelHandle")
+        .map(crate::api::json::text)
+        .filter(|s| !s.is_empty());
+    let avatar = item
+        .get("accountPhoto")
+        .and_then(crate::api::json::best_thumb);
+    Ok(Account {
+        name,
+        handle,
+        avatar,
+    })
 }
 
 /// Channel id -> avatar url, kept across launches. TV feed tiles carry no
 /// channel avatar, so they are filled in from here.
 fn avatar_cache() -> &'static parking_lot::Mutex<std::collections::HashMap<String, String>> {
-    static CACHE: std::sync::OnceLock<parking_lot::Mutex<std::collections::HashMap<String, String>>> = std::sync::OnceLock::new();
+    static CACHE: std::sync::OnceLock<
+        parking_lot::Mutex<std::collections::HashMap<String, String>>,
+    > = std::sync::OnceLock::new();
     CACHE.get_or_init(|| {
-        let saved = crate::store::kv_get("channel_avatar_cache").and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+        let saved = crate::store::kv_get("channel_avatar_cache")
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default();
         parking_lot::Mutex::new(saved)
     })
 }
@@ -381,8 +448,10 @@ fn fill_avatars(page: &mut Page) {
         let mut c = cache.lock();
         for s in crate::store::subscriptions() {
             if let Some(a) = s.avatar {
-                c.entry(format!("id:{}", s.channel_id)).or_insert_with(|| a.clone());
-                c.entry(name_key(&s.name)).or_insert(format!("{}|{a}", s.channel_id));
+                c.entry(format!("id:{}", s.channel_id))
+                    .or_insert_with(|| a.clone());
+                c.entry(name_key(&s.name))
+                    .or_insert(format!("{}|{a}", s.channel_id));
             }
         }
         let (mut by_id, mut by_name) = (Vec::new(), Vec::new());
@@ -392,8 +461,14 @@ fn fill_avatars(page: &mut Page) {
                 (Some(id), Some(a)) => {
                     c.entry(format!("id:{id}")).or_insert_with(|| a.clone());
                 }
-                (Some(id), None) if !c.contains_key(&format!("id:{id}")) && !by_id.contains(id) => by_id.push(id.clone()),
-                (None, _) if !v.channel_name.is_empty() && !c.contains_key(&name_key(&v.channel_name)) && !by_name.contains(&v.channel_name) => {
+                (Some(id), None) if !c.contains_key(&format!("id:{id}")) && !by_id.contains(id) => {
+                    by_id.push(id.clone())
+                }
+                (None, _)
+                    if !v.channel_name.is_empty()
+                        && !c.contains_key(&name_key(&v.channel_name))
+                        && !by_name.contains(&v.channel_name) =>
+                {
                     by_name.push(v.channel_name.clone())
                 }
                 _ => {}
@@ -406,18 +481,31 @@ fn fill_avatars(page: &mut Page) {
             let mut handles = Vec::new();
             for id in &by_id {
                 handles.push(s.spawn(move || {
-                    crate::api::innertube::channel_avatar(id).ok().flatten().map(|a| vec![(format!("id:{id}"), a)]).unwrap_or_default()
+                    crate::api::innertube::channel_avatar(id)
+                        .ok()
+                        .flatten()
+                        .map(|a| vec![(format!("id:{id}"), a)])
+                        .unwrap_or_default()
                 }));
             }
             for name in &by_name {
-                handles.push(s.spawn(move || match crate::api::innertube::channel_by_name(name) {
-                    Ok(Some((id, Some(a)))) => vec![(name_key(name), format!("{id}|{a}")), (format!("id:{id}"), a)],
-                    // remember misses too, so the same name isn't searched on every load
-                    Ok(_) => vec![(name_key(name), String::new())],
-                    Err(_) => vec![],
-                }));
+                handles.push(
+                    s.spawn(move || match crate::api::innertube::channel_by_name(name) {
+                        Ok(Some((id, Some(a)))) => vec![
+                            (name_key(name), format!("{id}|{a}")),
+                            (format!("id:{id}"), a),
+                        ],
+                        // remember misses too, so the same name isn't searched on every load
+                        Ok(_) => vec![(name_key(name), String::new())],
+                        Err(_) => vec![],
+                    }),
+                );
             }
-            handles.into_iter().filter_map(|h| h.join().ok()).flatten().collect()
+            handles
+                .into_iter()
+                .filter_map(|h| h.join().ok())
+                .flatten()
+                .collect()
         });
         if !found.is_empty() {
             let mut c = cache.lock();
@@ -442,7 +530,10 @@ fn fill_avatars(page: &mut Page) {
         }
         if let Some(id) = &v.channel_id {
             v.channel_avatar = c.get(&format!("id:{id}")).cloned();
-        } else if let Some((id, a)) = c.get(&name_key(&v.channel_name)).and_then(|e| e.split_once('|')) {
+        } else if let Some((id, a)) = c
+            .get(&name_key(&v.channel_name))
+            .and_then(|e| e.split_once('|'))
+        {
             v.channel_id = Some(id.to_string());
             v.channel_avatar = Some(a.to_string());
         }
@@ -465,7 +556,10 @@ fn videos_only(page: Page) -> Page {
             .filter_map(|i| match i {
                 Item::Video(mut v) if seen.insert(v.id.clone()) => {
                     if v.published_ts.is_none() {
-                        v.published_ts = v.published_text.as_deref().and_then(crate::api::json::parse_relative_time);
+                        v.published_ts = v
+                            .published_text
+                            .as_deref()
+                            .and_then(crate::api::json::parse_relative_time);
                     }
                     Some(Item::Video(v))
                 }
@@ -493,7 +587,10 @@ pub fn sync_search_history() -> Result<usize> {
     let token = session.access_token()?;
     let auth = format!("Bearer {token}");
     let hl = crate::store::settings_snapshot().language.clone();
-    let url = format!("https://suggestqueries-clients6.youtube.com/complete/search?client=youtube-lr&ds=yt&xhr=t&q=&hl={}", http::urlencode(&hl));
+    let url = format!(
+        "https://suggestqueries-clients6.youtube.com/complete/search?client=youtube-lr&ds=yt&xhr=t&q=&hl={}",
+        http::urlencode(&hl)
+    );
     let body = http::get_bytes(&url, &[("Authorization", &auth), ("User-Agent", TV_UA)])?;
     let v: Value = serde_json::from_slice(&body)?;
     let queries: Vec<String> = v
@@ -501,16 +598,27 @@ pub fn sync_search_history() -> Result<usize> {
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
-        .filter_map(|e| e.get(0).or(Some(e)).and_then(Value::as_str).map(str::to_string))
+        .filter_map(|e| {
+            e.get(0)
+                .or(Some(e))
+                .and_then(Value::as_str)
+                .map(str::to_string)
+        })
         .filter(|q| !q.trim().is_empty())
         .collect();
     // oldest first so the most recent remote search sorts highest among them
     let base = chrono::Utc::now().timestamp() - 7 * 86400;
-    session.if_current(|| {
-        queries.iter().enumerate()
-            .filter(|(i, q)| crate::store::search_history_merge_remote(q, base - *i as i64 * 60))
-            .count()
-    }).ok_or_else(|| anyhow!("YouTube search history account changed"))
+    session
+        .if_current(|| {
+            queries
+                .iter()
+                .enumerate()
+                .filter(|(i, q)| {
+                    crate::store::search_history_merge_remote(q, base - *i as i64 * 60)
+                })
+                .count()
+        })
+        .ok_or_else(|| anyhow!("YouTube search history account changed"))
 }
 
 /// The signed-in user's subscriptions feed.
@@ -559,7 +667,11 @@ fn channel_id_from_params(params: &str) -> Option<String> {
     let s = String::from_utf8_lossy(&bytes);
     let i = s.find("UC")?;
     let id: String = s[i..].chars().take(24).collect();
-    (id.len() == 24 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')).then_some(id)
+    (id.len() == 24
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'))
+    .then_some(id)
 }
 
 /// Channels the account is subscribed to (the per-channel tabs of the TV subscriptions page).
@@ -569,7 +681,12 @@ pub fn subscribed_channels() -> Result<Vec<ChannelItem>> {
     crate::api::json::find_all(&r, "tabRenderer", &mut tabs);
     let mut out: Vec<ChannelItem> = Vec::new();
     for t in tabs {
-        let Some(ep) = t.pointer("/endpoint/browseEndpoint").or_else(|| crate::api::json::find(t, "browseEndpoint")) else { continue };
+        let Some(ep) = t
+            .pointer("/endpoint/browseEndpoint")
+            .or_else(|| crate::api::json::find(t, "browseEndpoint"))
+        else {
+            continue;
+        };
         // older responses link straight to the channel; newer ones keep the
         // channel id inside the protobuf `params` of an FEsubscriptions link
         let id = ep
@@ -577,14 +694,26 @@ pub fn subscribed_channels() -> Result<Vec<ChannelItem>> {
             .and_then(Value::as_str)
             .filter(|b| b.starts_with("UC"))
             .map(str::to_string)
-            .or_else(|| ep.get("params").and_then(Value::as_str).and_then(channel_id_from_params));
+            .or_else(|| {
+                ep.get("params")
+                    .and_then(Value::as_str)
+                    .and_then(channel_id_from_params)
+            });
         let Some(id) = id else { continue };
         if out.iter().any(|c| c.id == id) {
             continue;
         }
-        let name = t.get("title").map(crate::api::json::text).unwrap_or_default();
+        let name = t
+            .get("title")
+            .map(crate::api::json::text)
+            .unwrap_or_default();
         let avatar = t.get("thumbnail").and_then(crate::api::json::best_thumb);
-        out.push(ChannelItem { id: id.to_string(), name, avatar, ..Default::default() });
+        out.push(ChannelItem {
+            id: id.to_string(),
+            name,
+            avatar,
+            ..Default::default()
+        });
     }
     Ok(out)
 }
@@ -628,7 +757,9 @@ const ACCOUNT_SUBSCRIPTIONS: &str = "account_subscriptions";
 /// Identifies the signed-in account in [`AccountSubscriptions`].
 fn account_key() -> Option<String> {
     let a = account()?;
-    a.handle.filter(|h| !h.is_empty()).or_else(|| Some(a.name).filter(|n| !n.is_empty()))
+    a.handle
+        .filter(|h| !h.is_empty())
+        .or_else(|| Some(a.name).filter(|n| !n.is_empty()))
 }
 
 fn load_account_subscriptions() -> Option<AccountSubscriptions> {
@@ -645,15 +776,29 @@ fn save_account_subscriptions(record: &AccountSubscriptions) {
 /// current account doesn't follow go, unless they were followed locally before that
 /// account synced, and the record now lists `current`'s. `subscribed` is the local
 /// list as it stands before this sync.
-fn plan_account_switch(previous: Option<&AccountSubscriptions>, account: &str, current: &[String], subscribed: &dyn Fn(&str) -> bool) -> (Vec<String>, AccountSubscriptions) {
+fn plan_account_switch(
+    previous: Option<&AccountSubscriptions>,
+    account: &str,
+    current: &[String],
+    subscribed: &dyn Fn(&str) -> bool,
+) -> (Vec<String>, AccountSubscriptions) {
     let mut channels: Vec<String> = current.to_vec();
     let mut remove = Vec::new();
     let local: Vec<String>;
     match previous {
         Some(prev) if prev.account != account => {
-            remove = prev.channels.iter().filter(|c| !current.contains(c) && !prev.local.contains(c)).cloned().collect();
+            remove = prev
+                .channels
+                .iter()
+                .filter(|c| !current.contains(c) && !prev.local.contains(c))
+                .cloned()
+                .collect();
             // the local list's own channels: not added by the previous account's sync
-            local = current.iter().filter(|c| subscribed(c) && (!prev.channels.contains(c) || prev.local.contains(c))).cloned().collect();
+            local = current
+                .iter()
+                .filter(|c| subscribed(c) && (!prev.channels.contains(c) || prev.local.contains(c)))
+                .cloned()
+                .collect();
         }
         // the same account: keep what it followed before (the list YouTube
         // returns may not hold every channel) as long as it's still subscribed
@@ -663,13 +808,25 @@ fn plan_account_switch(previous: Option<&AccountSubscriptions>, account: &str, c
                     channels.push(c.clone());
                 }
             }
-            local = prev.local.iter().filter(|c| channels.contains(c)).cloned().collect();
+            local = prev
+                .local
+                .iter()
+                .filter(|c| channels.contains(c))
+                .cloned()
+                .collect();
         }
         None => {
             local = current.iter().filter(|c| subscribed(c)).cloned().collect();
         }
     }
-    (remove, AccountSubscriptions { account: account.to_string(), channels, local })
+    (
+        remove,
+        AccountSubscriptions {
+            account: account.to_string(),
+            channels,
+            local,
+        },
+    )
 }
 
 /// Copies the account's subscriptions into the local list. Returns how many
@@ -681,9 +838,16 @@ pub fn sync_subscriptions() -> Result<(usize, usize)> {
     let mut removed = 0;
     if let Some(key) = &key {
         let ids: Vec<String> = chans.iter().map(|c| c.id.clone()).collect();
-        let (remove, record) = plan_account_switch(load_account_subscriptions().as_ref(), key, &ids, &|c| crate::store::is_subscribed(c));
+        let (remove, record) =
+            plan_account_switch(load_account_subscriptions().as_ref(), key, &ids, &|c| {
+                crate::store::is_subscribed(c)
+            });
         if crate::perf::on() {
-            eprintln!("[subs] {} from the account, {} of the previous account's removed", ids.len(), remove.len());
+            eprintln!(
+                "[subs] {} from the account, {} of the previous account's removed",
+                ids.len(),
+                remove.len()
+            );
         }
         for id in &remove {
             crate::store::unsubscribe(id);
@@ -704,7 +868,12 @@ pub fn sync_subscriptions() -> Result<(usize, usize)> {
 /// Keeps the account's record in step with a subscribe/unsubscribe made in the app.
 fn note_account_subscription(channel_id: &str, on: bool) {
     let Some(key) = account_key() else { return };
-    let mut record = load_account_subscriptions().filter(|r| r.account == key).unwrap_or_else(|| AccountSubscriptions { account: key, ..Default::default() });
+    let mut record = load_account_subscriptions()
+        .filter(|r| r.account == key)
+        .unwrap_or_else(|| AccountSubscriptions {
+            account: key,
+            ..Default::default()
+        });
     record.channels.retain(|c| c != channel_id);
     record.local.retain(|c| c != channel_id);
     if on {
@@ -715,12 +884,19 @@ fn note_account_subscription(channel_id: &str, on: bool) {
 
 pub fn like(video_id: &str, kind: &str) -> Result<()> {
     // kind: "like" | "dislike" | "removelike"
-    tv_call(&format!("like/{kind}"), json!({ "target": { "videoId": video_id } }))?;
+    tv_call(
+        &format!("like/{kind}"),
+        json!({ "target": { "videoId": video_id } }),
+    )?;
     Ok(())
 }
 
 pub fn subscribe(channel_id: &str, on: bool) -> Result<()> {
-    let ep = if on { "subscription/subscribe" } else { "subscription/unsubscribe" };
+    let ep = if on {
+        "subscription/subscribe"
+    } else {
+        "subscription/unsubscribe"
+    };
     tv_call(ep, json!({ "channelIds": [channel_id] }))?;
     note_account_subscription(channel_id, on);
     Ok(())
@@ -736,29 +912,47 @@ pub fn my_playlists() -> Result<Vec<PlaylistItem>> {
         if t.get("contentType").and_then(Value::as_str) != Some("TILE_CONTENT_TYPE_PLAYLIST") {
             continue;
         }
-        let Some(id) = t.get("contentId").and_then(Value::as_str) else { continue };
+        let Some(id) = t.get("contentId").and_then(Value::as_str) else {
+            continue;
+        };
         if out.iter().any(|p| p.id == id) {
             continue;
         }
         let md = t.pointer("/metadata/tileMetadataRenderer");
-        let title = md.and_then(|m| crate::api::json::opt_text(m.get("title"))).unwrap_or_default();
+        let title = md
+            .and_then(|m| crate::api::json::opt_text(m.get("title")))
+            .unwrap_or_default();
         let mut lines = Vec::new();
         if let Some(m) = md {
             crate::api::json::find_all(m, "lineItemRenderer", &mut lines);
         }
-        let sub: Vec<String> = lines.iter().filter_map(|l| crate::api::json::opt_text(l.get("text"))).filter(|s| s.trim() != "•").collect();
+        let sub: Vec<String> = lines
+            .iter()
+            .filter_map(|l| crate::api::json::opt_text(l.get("text")))
+            .filter(|s| s.trim() != "•")
+            .collect();
         let thumb = t
             .pointer("/header/tileHeaderRenderer/thumbnail/thumbnails")
             .and_then(Value::as_array)
             .and_then(|a| a.last())
             .and_then(|x| x.get("url"))
             .and_then(Value::as_str)
-            .map(|u| if u.starts_with("//") { format!("https:{u}") } else { u.to_string() });
+            .map(|u| {
+                if u.starts_with("//") {
+                    format!("https:{u}")
+                } else {
+                    u.to_string()
+                }
+            });
         out.push(PlaylistItem {
             id: id.to_string(),
             title,
             thumbnail: thumb,
-            video_count_text: if sub.is_empty() { None } else { Some(sub.join(" • ")) },
+            video_count_text: if sub.is_empty() {
+                None
+            } else {
+                Some(sub.join(" • "))
+            },
             ..Default::default()
         });
     }
@@ -769,16 +963,26 @@ pub fn my_playlists() -> Result<Vec<PlaylistItem>> {
 pub fn playlist(playlist_id: &str) -> Result<PlaylistPage> {
     let r = tv_call("browse", json!({ "browseId": format!("VL{playlist_id}") }))?;
     let page = videos_only(collect_items(&r));
-    let mut info = PlaylistItem { id: playlist_id.to_string(), ..Default::default() };
+    let mut info = PlaylistItem {
+        id: playlist_id.to_string(),
+        ..Default::default()
+    };
     if let Some(m) = crate::api::json::find(&r, "entityMetadataRenderer") {
         info.title = crate::api::json::opt_text(m.get("title")).unwrap_or_default();
         let mut lines = Vec::new();
         crate::api::json::find_all(m, "lineItemRenderer", &mut lines);
-        let parts: Vec<String> = lines.iter().filter_map(|l| crate::api::json::opt_text(l.get("text"))).filter(|s| s.trim() != "•").collect();
+        let parts: Vec<String> = lines
+            .iter()
+            .filter_map(|l| crate::api::json::opt_text(l.get("text")))
+            .filter(|s| s.trim() != "•")
+            .collect();
         if let Some(c) = parts.iter().find(|p| p.to_lowercase().contains("video")) {
             info.video_count_text = Some(c.clone());
         }
-        if let Some(o) = parts.first().filter(|p| !p.to_lowercase().contains("video")) {
+        if let Some(o) = parts
+            .first()
+            .filter(|p| !p.to_lowercase().contains("video"))
+        {
             info.channel_name = Some(o.clone());
         }
     }
@@ -792,15 +996,29 @@ pub fn playlist(playlist_id: &str) -> Result<PlaylistPage> {
         .collect();
     info.thumbnail = videos.first().map(|v| v.thumbnail.clone());
     info.first_video_id = videos.first().map(|v| v.id.clone());
-    Ok(PlaylistPage { info, description: None, videos, continuation: page.continuation })
+    Ok(PlaylistPage {
+        info,
+        description: None,
+        videos,
+        continuation: page.continuation,
+    })
 }
 
 /// Adds a video to one of the signed-in account's playlists.
 pub fn add_to_playlist(playlist_id: &str, video_id: &str) -> Result<()> {
-    edit_playlist(playlist_id, json!([{ "action": "ACTION_ADD_VIDEO", "addedVideoId": video_id }]), None)
+    edit_playlist(
+        playlist_id,
+        json!([{ "action": "ACTION_ADD_VIDEO", "addedVideoId": video_id }]),
+        None,
+    )
 }
 
-pub(crate) fn set_account_playlist_saved(session: &Arc<()>, playlist_id: &str, video_id: &str, saved: bool) -> Result<()> {
+pub(crate) fn set_account_playlist_saved(
+    session: &Arc<()>,
+    playlist_id: &str,
+    video_id: &str,
+    saved: bool,
+) -> Result<()> {
     let action = if saved {
         json!({ "action": "ACTION_ADD_VIDEO", "addedVideoId": video_id })
     } else {
@@ -815,7 +1033,11 @@ fn edit_playlist(playlist_id: &str, actions: Value, session: Option<&Arc<()>>) -
         json!({ "playlistId": playlist_id, "actions": actions }),
         session,
     )?;
-    if let Some(s) = r.get("status").and_then(Value::as_str).filter(|s| *s != "STATUS_SUCCEEDED") {
+    if let Some(s) = r
+        .get("status")
+        .and_then(Value::as_str)
+        .filter(|s| *s != "STATUS_SUCCEEDED")
+    {
         return Err(anyhow!("edit_playlist: {s}"));
     }
     Ok(())
@@ -824,7 +1046,10 @@ fn edit_playlist(playlist_id: &str, actions: Value, session: Option<&Arc<()>>) -
 /// Removes several videos from one of the signed-in account's playlists.
 pub fn remove_many_from_playlist(playlist_id: &str, video_ids: &[String]) -> Result<()> {
     for chunk in video_ids.chunks(50) {
-        let actions: Vec<Value> = chunk.iter().map(|id| json!({ "action": "ACTION_REMOVE_VIDEO_BY_VIDEO_ID", "removedVideoId": id })).collect();
+        let actions: Vec<Value> = chunk
+            .iter()
+            .map(|id| json!({ "action": "ACTION_REMOVE_VIDEO_BY_VIDEO_ID", "removedVideoId": id }))
+            .collect();
         edit_playlist(playlist_id, json!(actions), None)?;
     }
     Ok(())
@@ -833,8 +1058,15 @@ pub fn remove_many_from_playlist(playlist_id: &str, video_ids: &[String]) -> Res
 /// Which of the account's playlists already hold `video_id`, in one request, as
 /// youtube.com's "Save to playlist" dialog asks (#336): playlist id -> contains.
 /// Empty when the client gets no such list back.
-pub(crate) fn playlists_containing(session: &Arc<()>, video_id: &str) -> Result<std::collections::HashMap<String, bool>> {
-    let r = tv_call_for_session("playlist/get_add_to_playlist", json!({ "videoIds": [video_id] }), Some(session))?;
+pub(crate) fn playlists_containing(
+    session: &Arc<()>,
+    video_id: &str,
+) -> Result<std::collections::HashMap<String, bool>> {
+    let r = tv_call_for_session(
+        "playlist/get_add_to_playlist",
+        json!({ "videoIds": [video_id] }),
+        Some(session),
+    )?;
     let mut options = Vec::new();
     crate::api::json::find_all(&r, "playlistAddToOptionRenderer", &mut options);
     Ok(options
@@ -847,17 +1079,30 @@ pub(crate) fn playlists_containing(session: &Arc<()>, video_id: &str) -> Result<
         .collect())
 }
 
-pub(crate) fn account_playlist_contains(session: &Arc<()>, playlist_id: &str, video_id: &str) -> Result<bool> {
+pub(crate) fn account_playlist_contains(
+    session: &Arc<()>,
+    playlist_id: &str,
+    video_id: &str,
+) -> Result<bool> {
     let mut query = json!({ "browseId": format!("VL{playlist_id}") });
     let mut cursors = std::collections::HashSet::new();
     loop {
         let response = tv_call_for_session("browse", query, Some(session))?;
         let page = collect_items(&response);
-        if page.items.iter().any(|item| matches!(item, Item::Video(video) if video.id == video_id)) {
+        if page
+            .items
+            .iter()
+            .any(|item| matches!(item, Item::Video(video) if video.id == video_id))
+        {
             return Ok(true);
         }
-        let Some(token) = page.continuation else { return Ok(false) };
-        anyhow::ensure!(cursors.insert(token.clone()), "YouTube repeated the playlist continuation");
+        let Some(token) = page.continuation else {
+            return Ok(false);
+        };
+        anyhow::ensure!(
+            cursors.insert(token.clone()),
+            "YouTube repeated the playlist continuation"
+        );
         query = json!({ "continuation": token });
     }
 }
@@ -891,14 +1136,23 @@ fn built_chat_params(channel_id: &str, video_id: &str) -> String {
 /// The send params youtube.com itself gets for this account: in the watch page's
 /// chat, or else in the chat's first poll.
 fn web_chat_params(video_id: &str) -> Option<String> {
-    let find_params = |v: &Value| crate::api::json::find(v, "sendLiveChatMessageEndpoint").and_then(|e| e.get("params")).and_then(Value::as_str).map(str::to_string);
+    let find_params = |v: &Value| {
+        crate::api::json::find(v, "sendLiveChatMessageEndpoint")
+            .and_then(|e| e.get("params"))
+            .and_then(Value::as_str)
+            .map(str::to_string)
+    };
     let next = crate::api::web::web_call("next", json!({ "videoId": video_id })).ok()?;
     let chat = crate::api::json::find(&next, "liveChatRenderer")?;
     if let Some(p) = find_params(chat) {
         return Some(p);
     }
-    let token = chat.pointer("/continuations/0/reloadContinuationData/continuation").and_then(Value::as_str)?;
-    let poll = crate::api::web::web_call("live_chat/get_live_chat", json!({ "continuation": token })).ok()?;
+    let token = chat
+        .pointer("/continuations/0/reloadContinuationData/continuation")
+        .and_then(Value::as_str)?;
+    let poll =
+        crate::api::web::web_call("live_chat/get_live_chat", json!({ "continuation": token }))
+            .ok()?;
     find_params(&poll)
 }
 
@@ -908,7 +1162,13 @@ fn web_chat_params(video_id: &str) -> Option<String> {
 pub fn send_live_chat(channel_id: &str, video_id: &str, message: &str) -> Result<()> {
     let built = built_chat_params(channel_id, video_id);
     let body = |params: &str| {
-        let client_id = format!("st{:x}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0));
+        let client_id = format!(
+            "st{:x}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        );
         json!({ "params": params, "clientMessageId": client_id, "richMessage": { "textSegments": [{ "text": message }] } })
     };
     let mut attempts: Vec<(bool, String)> = Vec::new();
@@ -924,7 +1184,11 @@ pub fn send_live_chat(channel_id: &str, video_id: &str, message: &str) -> Result
     anyhow::ensure!(!attempts.is_empty(), "Sign in to chat");
     let mut last = None;
     for (web, params) in attempts {
-        let r = if web { crate::api::web::web_call("live_chat/send_message", body(&params)) } else { tv_call("live_chat/send_message", body(&params)) };
+        let r = if web {
+            crate::api::web::web_call("live_chat/send_message", body(&params))
+        } else {
+            tv_call("live_chat/send_message", body(&params))
+        };
         let r = match r {
             Ok(r) => r,
             Err(e) => {
@@ -932,9 +1196,15 @@ pub fn send_live_chat(channel_id: &str, video_id: &str, message: &str) -> Result
                 continue;
             }
         };
-        if let Some(err) = crate::api::json::find(&r, "liveChatRestrictedParticipationRenderer").or_else(|| crate::api::json::find(&r, "errorMessage")) {
+        if let Some(err) = crate::api::json::find(&r, "liveChatRestrictedParticipationRenderer")
+            .or_else(|| crate::api::json::find(&r, "errorMessage"))
+        {
             let t = crate::api::json::text(err.get("message").unwrap_or(err));
-            anyhow::bail!(if t.is_empty() { "YouTube did not accept the message".to_string() } else { t });
+            anyhow::bail!(if t.is_empty() {
+                "YouTube did not accept the message".to_string()
+            } else {
+                t
+            });
         }
         return Ok(());
     }
@@ -946,7 +1216,11 @@ pub fn send_live_chat(channel_id: &str, video_id: &str, message: &str) -> Result
             "YouTube didn't let this account chat here. Connect your browser sign-in in Settings, then try again."
         });
     }
-    anyhow::bail!(if e.is_empty() { "YouTube did not accept the message".to_string() } else { e })
+    anyhow::bail!(if e.is_empty() {
+        "YouTube did not accept the message".to_string()
+    } else {
+        e
+    })
 }
 
 #[cfg(test)]
@@ -963,10 +1237,22 @@ mod account_switch_tests {
 
     #[test]
     fn another_account_takes_the_previous_accounts_channels_away() {
-        let prev = AccountSubscriptions { account: "@old".into(), channels: ids(&["UCa", "UCb", "UCshared"]), local: vec![] };
-        let (remove, record) = plan_account_switch(Some(&prev), "@new", &ids(&["UCshared", "UCc"]), &none);
+        let prev = AccountSubscriptions {
+            account: "@old".into(),
+            channels: ids(&["UCa", "UCb", "UCshared"]),
+            local: vec![],
+        };
+        let (remove, record) =
+            plan_account_switch(Some(&prev), "@new", &ids(&["UCshared", "UCc"]), &none);
         assert_eq!(remove, ids(&["UCa", "UCb"]));
-        assert_eq!(record, AccountSubscriptions { account: "@new".into(), channels: ids(&["UCshared", "UCc"]), local: vec![] });
+        assert_eq!(
+            record,
+            AccountSubscriptions {
+                account: "@new".into(),
+                channels: ids(&["UCshared", "UCc"]),
+                local: vec![]
+            }
+        );
     }
 
     #[test]
@@ -983,10 +1269,15 @@ mod account_switch_tests {
         let (_, first) = plan_account_switch(None, "@old", &ids(&["UClocal", "UCa"]), &mine);
         assert_eq!(first.local, ids(&["UClocal"]));
         // the next sync of the same account keeps knowing it
-        let (_, again) = plan_account_switch(Some(&first), "@old", &ids(&["UClocal", "UCa"]), &|c| c == "UClocal" || c == "UCa");
+        let (_, again) =
+            plan_account_switch(Some(&first), "@old", &ids(&["UClocal", "UCa"]), &|c| {
+                c == "UClocal" || c == "UCa"
+            });
         assert_eq!(again.local, ids(&["UClocal"]));
         // another account doesn't follow it: only the account's own channel goes
-        let (remove, next) = plan_account_switch(Some(&again), "@new", &ids(&["UCb"]), &|c| c == "UClocal" || c == "UCa");
+        let (remove, next) = plan_account_switch(Some(&again), "@new", &ids(&["UCb"]), &|c| {
+            c == "UClocal" || c == "UCa"
+        });
         assert_eq!(remove, ids(&["UCa"]));
         assert!(next.local.is_empty());
     }

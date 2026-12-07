@@ -43,10 +43,13 @@ fn saved_window_placement(cx: &App) -> (WindowBounds, Option<DisplayId>) {
         if w >= 640.0 && h >= 400.0 {
             let b = Bounds::new(point(px(f("x")), px(f("y"))), size(px(w), px(h)));
             let saved_display = v.get("display").and_then(|d| d.as_str());
-            let display = cx.displays().into_iter()
+            let display = cx
+                .displays()
+                .into_iter()
                 .filter(|d| d.bounds().intersects(&b))
                 .max_by_key(|d| {
-                    let matches_saved = saved_display.is_some_and(|saved| d.uuid().is_ok_and(|id| id.to_string() == saved));
+                    let matches_saved = saved_display
+                        .is_some_and(|saved| d.uuid().is_ok_and(|id| id.to_string() == saved));
                     (d.bounds().contains(&b.center()), matches_saved)
                 });
             if let Some(display) = display {
@@ -83,7 +86,10 @@ pub fn save_window_bounds(window: &Window, cx: &App) {
     if b.size.width <= px(0.) || b.size.height <= px(0.) {
         return;
     }
-    let display = window.display(cx).and_then(|d| d.uuid().ok()).map(|id| id.to_string());
+    let display = window
+        .display(cx)
+        .and_then(|d| d.uuid().ok())
+        .map(|id| id.to_string());
     let v = serde_json::json!({
         "x": f32::from(b.origin.x), "y": f32::from(b.origin.y),
         "w": f32::from(b.size.width), "h": f32::from(b.size.height),

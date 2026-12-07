@@ -15,7 +15,8 @@ pub struct PipView {
 }
 
 pub fn handle(cx: &App) -> Option<AnyWindowHandle> {
-    cx.try_global::<PipWindow>().and_then(|p| p.0.as_ref().map(|(handle, _)| *handle))
+    cx.try_global::<PipWindow>()
+        .and_then(|p| p.0.as_ref().map(|(handle, _)| *handle))
 }
 
 /// The main app window: any open window that isn't the picture-in-picture one.
@@ -27,14 +28,19 @@ pub fn main_window(cx: &App) -> Option<AnyWindowHandle> {
 }
 
 pub(crate) fn owner(cx: &App) -> Option<Entity<Player>> {
-    cx.try_global::<PipWindow>().and_then(|p| p.0.as_ref().map(|(_, player)| player.clone()))
+    cx.try_global::<PipWindow>()
+        .and_then(|p| p.0.as_ref().map(|(_, player)| player.clone()))
 }
 
 pub fn open(cx: &mut App) {
     let active = player(cx);
     if let Some(h) = handle(cx) {
         if owner(cx).as_ref() == Some(&active) {
-            if h.update(cx, |_, window, _| window.activate_window()).is_ok() { return; }
+            if h.update(cx, |_, window, _| window.activate_window())
+                .is_ok()
+            {
+                return;
+            }
         } else {
             let _ = h.update(cx, |_, window, cx| close(window, cx));
         }
@@ -72,7 +78,11 @@ pub fn open(cx: &mut App) {
         });
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
-        cx.new(|_| PipView { view, player: pl, focus })
+        cx.new(|_| PipView {
+            view,
+            player: pl,
+            focus,
+        })
     });
     match res {
         Ok((h, _)) => {
@@ -223,7 +233,9 @@ impl PipView {
                 }
                 ("j", false) => pl.seek_by_with_feedback(-10.0, cx),
                 ("l", false) => pl.seek_by_with_feedback(10.0, cx),
-                ("left" | "right", _) => pl.seek_by_with_feedback(if key == "left" { -step } else { step }, cx),
+                ("left" | "right", _) => {
+                    pl.seek_by_with_feedback(if key == "left" { -step } else { step }, cx)
+                }
                 ("up" | "down", _) => {
                     pl.set_volume(pl.volume + if key == "up" { 5.0 } else { -5.0 });
                     pl.show_keyboard_feedback(KeyboardFeedback::Volume(pl.volume), cx);
@@ -252,7 +264,10 @@ impl Render for PipView {
             .group("pip")
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::on_key))
-            .on_mouse_down(MouseButton::Left, cx.listener(|this, _, window, cx| window.focus(&this.focus, cx)))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, window, cx| window.focus(&this.focus, cx)),
+            )
             .relative()
             .size_full()
             .bg(black())

@@ -591,7 +591,9 @@ mod host_tests {
         ));
         assert!(!is_youtube_https("http://s.youtube.com/api"));
         assert!(!is_youtube_https("https://youtube.com.evil.example/api"));
-        assert!(!is_youtube_https("https://www.youtube.com@evil.example/api"));
+        assert!(!is_youtube_https(
+            "https://www.youtube.com@evil.example/api"
+        ));
         assert!(!is_youtube_https("https://evilyoutube.com/api"));
     }
 

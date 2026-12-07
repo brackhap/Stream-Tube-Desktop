@@ -122,7 +122,12 @@ pub fn one_line(text: &mut String) {
     if !text.contains(BREAKS) && text.trim().len() == text.len() {
         return;
     }
-    *text = text.split(BREAKS).map(str::trim).filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" ");
+    *text = text
+        .split(BREAKS)
+        .map(str::trim)
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
 }
 
 /// Whether a video renderer carries the "Members only" badge (web lockups use
@@ -131,7 +136,11 @@ pub fn one_line(text: &mut String) {
 pub fn is_members_only(v: &Value) -> bool {
     match v {
         Value::Object(m) => m.iter().any(|(k, c)| {
-            ((k == "style" || k == "badgeStyle") && matches!(c.as_str(), Some("BADGE_MEMBERS_ONLY" | "BADGE_STYLE_TYPE_MEMBERS_ONLY")))
+            ((k == "style" || k == "badgeStyle")
+                && matches!(
+                    c.as_str(),
+                    Some("BADGE_MEMBERS_ONLY" | "BADGE_STYLE_TYPE_MEMBERS_ONLY")
+                ))
                 || is_members_only(c)
         }),
         Value::Array(a) => a.iter().any(is_members_only),

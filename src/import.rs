@@ -37,7 +37,11 @@ fn channel_id_from_url(u: &str) -> Option<String> {
 }
 
 fn is_channel_id(id: &str) -> bool {
-    id.len() == 24 && id.starts_with("UC") && id[2..].chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    id.len() == 24
+        && id.starts_with("UC")
+        && id[2..]
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
 }
 
 /// Channels blocked in FreeTube, read from its `settings.db`. NeDB keeps one JSON
@@ -50,7 +54,9 @@ pub fn freetube_blocked_channels(text: &str) -> Vec<(String, String)> {
         if line.is_empty() {
             continue;
         }
-        let Ok(record) = serde_json::from_str::<Value>(line) else { continue };
+        let Ok(record) = serde_json::from_str::<Value>(line) else {
+            continue;
+        };
         if record.get("_id").and_then(Value::as_str) != Some("channelsHidden") {
             continue;
         }
@@ -59,7 +65,9 @@ pub fn freetube_blocked_channels(text: &str) -> Vec<(String, String)> {
             Some(v) => Some(v.clone()),
             None => None,
         };
-        let Some(Value::Array(entries)) = value else { continue };
+        let Some(Value::Array(entries)) = value else {
+            continue;
+        };
         // NeDB keeps old versions of a record in the same file: the last one
         // wins. A malformed latest revision is skipped above, so the previous
         // valid one stays rather than wiping the list.
@@ -68,8 +76,14 @@ pub fn freetube_blocked_channels(text: &str) -> Vec<(String, String)> {
             let (id, name) = match entry {
                 Value::String(id) => (id, String::new()),
                 Value::Object(o) => (
-                    o.get("name").and_then(Value::as_str).unwrap_or_default().to_string(),
-                    o.get("preferredName").and_then(Value::as_str).unwrap_or_default().to_string(),
+                    o.get("name")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .to_string(),
+                    o.get("preferredName")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .to_string(),
                 ),
                 _ => continue,
             };
@@ -77,7 +91,11 @@ pub fn freetube_blocked_channels(text: &str) -> Vec<(String, String)> {
             if !is_channel_id(&id) || channels.iter().any(|(c, _)| *c == id) {
                 continue;
             }
-            let name = if name.trim().is_empty() { id.clone() } else { name.trim().to_string() };
+            let name = if name.trim().is_empty() {
+                id.clone()
+            } else {
+                name.trim().to_string()
+            };
             channels.push((id, name));
         }
     }
@@ -86,7 +104,10 @@ pub fn freetube_blocked_channels(text: &str) -> Vec<(String, String)> {
 
 /// Replaces placeholder names (legacy FreeTube entries store only the ID) with
 /// the local subscription name when the channel is followed.
-fn fill_legacy_names(channels: &mut [(String, String)], known: impl Iterator<Item = (String, String)>) {
+fn fill_legacy_names(
+    channels: &mut [(String, String)],
+    known: impl Iterator<Item = (String, String)>,
+) {
     let known: std::collections::HashMap<String, String> = known.collect();
     for (id, name) in channels {
         if name == id {
@@ -106,8 +127,14 @@ const MAX_FREETUBE_DB: u64 = 16 * 1024 * 1024;
 fn read_capped(path: &Path, max: u64) -> Result<Vec<u8>> {
     use std::io::Read;
     let mut buf = Vec::new();
-    let read = std::fs::File::open(path)?.take(max + 1).read_to_end(&mut buf)?;
-    anyhow::ensure!(read as u64 <= max, "not a FreeTube settings.db: the file is larger than {} MB", max / (1024 * 1024));
+    let read = std::fs::File::open(path)?
+        .take(max + 1)
+        .read_to_end(&mut buf)?;
+    anyhow::ensure!(
+        read as u64 <= max,
+        "not a FreeTube settings.db: the file is larger than {} MB",
+        max / (1024 * 1024)
+    );
     Ok(buf)
 }
 
@@ -123,7 +150,9 @@ pub fn import_freetube_blocked_channels(path: &Path) -> Result<usize> {
     if channels.iter().any(|(id, name)| id == name) {
         fill_legacy_names(
             &mut channels,
-            store::subscriptions().into_iter().map(|s| (s.channel_id, s.name)),
+            store::subscriptions()
+                .into_iter()
+                .map(|s| (s.channel_id, s.name)),
         );
     }
     let mut added = 0;
@@ -552,8 +581,14 @@ mod tests {
         assert_eq!(
             super::freetube_blocked_channels(db),
             vec![
-                ("UCJTBRN07wXXuUNZ722TtQYg".to_string(), "UCJTBRN07wXXuUNZ722TtQYg".to_string()),
-                ("UCabcdefghijklmnopqrstuv".to_string(), "A Channel".to_string()),
+                (
+                    "UCJTBRN07wXXuUNZ722TtQYg".to_string(),
+                    "UCJTBRN07wXXuUNZ722TtQYg".to_string()
+                ),
+                (
+                    "UCabcdefghijklmnopqrstuv".to_string(),
+                    "A Channel".to_string()
+                ),
             ]
         );
     }
@@ -561,9 +596,12 @@ mod tests {
     #[test]
     fn a_file_that_is_not_freetube_settings_adds_nothing() {
         assert!(super::freetube_blocked_channels("not json\n").is_empty());
-        assert!(super::freetube_blocked_channels(
-            "{\"_id\":\"channelsHidden\",\"value\":\"not json\"}\n"
-        ).is_empty());
+        assert!(
+            super::freetube_blocked_channels(
+                "{\"_id\":\"channelsHidden\",\"value\":\"not json\"}\n"
+            )
+            .is_empty()
+        );
         // a value that is valid JSON but not a channel array
         assert!(super::freetube_blocked_channels(
             "{\"_id\":\"channelsHidden\",\"value\":\"{\\\"name\\\":\\\"UCJTBRN07wXXuUNZ722TtQYg\\\"}\"}\n"
@@ -582,11 +620,20 @@ mod tests {
     #[test]
     fn legacy_ids_take_the_name_of_a_local_subscription() {
         let mut channels = vec![
-            ("UCJTBRN07wXXuUNZ722TtQYg".to_string(), "UCJTBRN07wXXuUNZ722TtQYg".to_string()),
-            ("UCabcdefghijklmnopqrstuv".to_string(), "Preferred".to_string()),
+            (
+                "UCJTBRN07wXXuUNZ722TtQYg".to_string(),
+                "UCJTBRN07wXXuUNZ722TtQYg".to_string(),
+            ),
+            (
+                "UCabcdefghijklmnopqrstuv".to_string(),
+                "Preferred".to_string(),
+            ),
         ];
         let known = vec![
-            ("UCJTBRN07wXXuUNZ722TtQYg".to_string(), "Subscribed".to_string()),
+            (
+                "UCJTBRN07wXXuUNZ722TtQYg".to_string(),
+                "Subscribed".to_string(),
+            ),
             ("UCabcdefghijklmnopqrstuv".to_string(), "Other".to_string()),
         ];
         super::fill_legacy_names(&mut channels, known.into_iter());
