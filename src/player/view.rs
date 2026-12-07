@@ -321,6 +321,25 @@ impl PlayerView {
         true
     }
 
+    /// Shift+mouse wheel over the video steps the speed (youtube-speed-control):
+    /// wheel down slower, wheel up faster, by the configured speed step.
+    fn on_wheel_speed(&mut self, ev: &ScrollEvent, _window: &mut Window, cx: &mut Context<Self>) {
+        if !ev.modifiers.shift {
+            return;
+        }
+        let d = ev.delta.pixel_delta(px(24.));
+        let dy = if d.y != px(0.) { f32::from(d.y) } else { f32::from(d.x) };
+        if dy == 0.0 {
+            return;
+        }
+        // a trackpad emits many small precise deltas; only a firm flick steps
+        if ev.delta.precise() && dy.abs() < 40.0 {
+            return;
+        }
+        cx.stop_propagation();
+        self.player.update(cx, |p, cx| p.step_speed_with_feedback(dy < 0.0, cx));
+    }
+
     fn finish_pointer_press(&mut self, cx: &mut Context<Self>) {
         if self.press.take().is_some() && self.press_boosted {
             self.player.update(cx, |p, _| p.end_boost());
@@ -529,6 +548,7 @@ impl Render for PlayerView {
                 }
                 cx.notify();
             }))
+            .on_scroll(cx.listener(Self::on_wheel_speed))
             .on_mouse_move(cx.listener(|this, ev: &MouseMoveEvent, window, cx| {
                 // the button was let go somewhere we didn't see
                 if ev.pressed_button != Some(MouseButton::Left) {
@@ -2387,6 +2407,9 @@ impl PlayerView {
             }
             Menu::Speed => {
                 let cur = pl.speed;
+                let step = store::settings_snapshot().speed_step;
+                let step = if step.is_finite() && step > 0.0 { step } else { 0.25 };
+                let step_label = format!("{:.2}", step).trim_end_matches('0').trim_end_matches('.').to_string();
                 panel = panel.child(header("Playback speed", Menu::Main, cx));
                 for s in [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0] {
                     panel = panel.child(
@@ -2404,9 +2427,9 @@ impl PlayerView {
                         .justify_center()
                         .gap_3()
                         .py_2()
-                        .child(div().id("s-dec").px_3().py_1().rounded_md().bg(hsla(0., 0., 1., 0.15)).cursor_pointer().text_color(white()).child("− 0.05").on_click(cx.listener(|t, _, _, cx| t.player.update(cx, |p, cx| { let s = p.speed; p.set_speed(s - 0.05); cx.notify() }))))
-                        .child(div().text_color(white()).text_sm().child(format!("{:.2}x", cur)))
-                        .child(div().id("s-inc").px_3().py_1().rounded_md().bg(hsla(0., 0., 1., 0.15)).cursor_pointer().text_color(white()).child("+ 0.05").on_click(cx.listener(|t, _, _, cx| t.player.update(cx, |p, cx| { let s = p.speed; p.set_speed(s + 0.05); cx.notify() })))),
+                        .child(div().id("s-dec").px_3().py_1().rounded_md().bg(hsla(0., 0., 1., 0.15)).cursor_pointer().text_color(white()).child(format!("− {step_label}")).on_click(cx.listener(move |t, _, _, cx| t.player.update(cx, |p, cx| { let s = p.speed; p.set_speed(s - step); cx.notify() }))))
+                        .child(div().id("s-reset").px_2().py_1().rounded_md().cursor_pointer().text_color(white()).text_sm().child(format!("{:.2}x", cur)).on_click(cx.listener(|t, _, _, cx| t.player.update(cx, |p, cx| { p.set_speed(1.0); cx.notify() }))))
+                        .child(div().id("s-inc").px_3().py_1().rounded_md().bg(hsla(0., 0., 1., 0.15)).cursor_pointer().text_color(white()).child(format!("+ {step_label}")).on_click(cx.listener(move |t, _, _, cx| t.player.update(cx, |p, cx| { let s = p.speed; p.set_speed(s + step); cx.notify() })))),
                 );
             }
             Menu::Captions => {

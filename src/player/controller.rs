@@ -214,6 +214,15 @@ pub fn eq_label(id: &str) -> &'static str {
     EQ_PRESETS.iter().find(|&&(k, _, _)| k == id).map(|&(_, l, _)| l).unwrap_or("Off")
 }
 
+/// The next speed on the step grid: from 1.13 with a 0.25 step, up goes to 1.25 and
+/// down to 1.0. A non-positive or non-finite step falls back to 0.25.
+pub(crate) fn stepped_speed(current: f64, step: f64, increase: bool) -> f64 {
+    let step = if step.is_finite() && step > 0.0 { step } else { 0.25 };
+    let steps = current / step;
+    let next = if increase { steps.floor() + 1.0 } else { steps.ceil() - 1.0 };
+    next * step
+}
+
 fn eq_filter(id: &str) -> &'static str {
     EQ_PRESETS.iter().find(|&&(k, _, _)| k == id).map(|&(_, _, f)| f).unwrap_or("")
 }
@@ -269,6 +278,31 @@ mod audio_filter_tests {
         assert!(!crate::store::Settings::default().normalize_volume);
         let old: crate::store::Settings = serde_json::from_str(r#"{"theme":"light"}"#).unwrap();
         assert!(!old.normalize_volume);
+    }
+
+    #[test]
+    fn stepped_speed_snaps_to_the_step_grid() {
+        // the classic 0.25 grid
+        assert_eq!(super::stepped_speed(1.0, 0.25, true), 1.25);
+        assert_eq!(super::stepped_speed(1.0, 0.25, false), 0.75);
+        assert_eq!(super::stepped_speed(1.13, 0.25, true), 1.25);
+        assert_eq!(super::stepped_speed(1.13, 0.25, false), 1.0);
+        // configurable steps, as in youtube-speed-control
+        assert_eq!(super::stepped_speed(1.0, 0.1, true), 1.1);
+        assert_eq!(super::stepped_speed(1.0, 0.5, false), 0.5);
+        assert_eq!(super::stepped_speed(2.0, 1.0, true), 3.0);
+        // a broken step falls back to 0.25
+        assert_eq!(super::stepped_speed(1.0, 0.0, true), 1.25);
+        assert_eq!(super::stepped_speed(1.0, f64::NAN, false), 0.75);
+    }
+
+    #[test]
+    fn speed_step_defaults_and_survives_old_settings() {
+        assert_eq!(crate::store::Settings::default().speed_step, 0.25);
+        let old: crate::store::Settings = serde_json::from_str(r#"{"theme":"light"}"#).unwrap();
+        assert_eq!(old.speed_step, 0.25);
+        let custom: crate::store::Settings = serde_json::from_str(r#"{"speed_step":0.5}"#).unwrap();
+        assert_eq!(custom.speed_step, 0.5);
     }
 }
 
@@ -2159,9 +2193,8 @@ impl Player {
     }
 
     pub fn step_speed(&mut self, increase: bool) {
-        let steps = self.speed / 0.25;
-        let next = if increase { steps.floor() + 1.0 } else { steps.ceil() - 1.0 };
-        self.set_speed(next * 0.25);
+        let step = store::settings_snapshot().speed_step;
+        self.set_speed(stepped_speed(self.speed, step, increase));
     }
 
     pub fn set_loop(&mut self, l: bool) {

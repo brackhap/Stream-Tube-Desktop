@@ -74,7 +74,7 @@ goes through libmpv, so it starts fast and scrolls smoothly even with big feeds.
 - Live streams with live chat (Top chat or every message), and chatting when signed in
 - Shorts in a vertical player that moves to the next one by itself, or open them in the regular player. Shorts comments work like a video's: replies open as threads, and you can like, reply and post comments there too
 - Hold Space or press and hold the main video to play at 2x
-- Press `+` / `-` or `>` / `<` to move to the next or previous 0.25x playback speed step
+- Press `+` / `-` or `>` / `<` to step the playback speed (0.25x by default; change the step in *Settings → Player → Speed step*), or **Shift+mouse wheel** over the video. Clicking the current speed in the gear menu resets it to 1x
 - Hover previews: rest the pointer on a thumbnail and it plays inside it, muted, with a seek bar to skip around
 - Most replayed graph with "jump ahead", ambient glow around the player (on or off from the player's gear menu), force original audio instead of auto-dubbing
 - Aspect ratio controls for ultrawide screens, like the Ultrawidify extension: *Auto* finds a film's black bars and crops them away so it fills a 21:9 or 32:9 monitor, or pick 21:9, 18:9 or 32:9, *Zoom to fill* or *Stretch*. Choose it from the player's gear menu or *Settings → Player*, or press *Z* to cycle
@@ -221,19 +221,24 @@ sudo dnf install mpv-libs     # Fedora
 sudo pacman -S mpv            # Arch
 ```
 
-**macOS (Apple Silicon), unofficial.** Releases may include a
-`StreamTube-<version>-macos-arm64-UNOFFICIAL.zip`. It is built from the
-[`community/macos-apple-silicon`](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/tree/community/macos-apple-silicon)
-branch, contributed by [William Wessex](https://github.com/wwessex). I don't have a
-Mac, so keeping that branch up to date and packaging it is done with the help of AI.
-It is **not tested on a real Mac by the maintainer** and isn't supported: use it at
-your own risk.
-It needs `brew install mpv`, and since it isn't notarised, macOS will warn before
-opening it.
+**macOS (Apple Silicon + Intel).** This fork ports Stream Tube to macOS.
+Build a `StreamTube.app` (+ optional DMG) on a Mac:
+
+```sh
+brew install mpv                 # libmpv
+brew install ffmpeg yt-dlp       # optional: downloads + higher quality
+scripts/package-macos.sh --dmg   # -> dist/StreamTube.app, ad-hoc signed
+```
+
+The app bundles `libmpv.2.dylib` in `Contents/Frameworks`; run `brew install mpv`
+and `cargo run --release` to run unbundled. Ad-hoc-signed builds aren't notarised, so
+macOS warns before opening; a Developer-ID + notarised build removes that. See
+[docs/MACOS_PORT.md](docs/MACOS_PORT.md). (Upstream also ships an unofficial
+community macOS branch.)
 
 Downloads above 360p need yt-dlp and FFmpeg. The app offers to fetch both the first
 time you need them, on Windows and Linux, or get them any time from *Settings → Downloads*.
-You can also install them with your package manager instead.
+On macOS, install FFmpeg and yt-dlp with `brew install ffmpeg yt-dlp` (no upstream macOS FFmpeg asset to fetch).
 
 ### Verifying a download
 
@@ -337,7 +342,7 @@ src/
 
 - YouTube sometimes answers with "Sign in to confirm you're not a bot". Signing in
   inside the app avoids it; otherwise updating yt-dlp usually fixes it.
-- Windows is the main platform, and the Linux build is less tested. There's no official macOS build, only the unofficial one under [Install](#install).
+- Windows is the main platform, and the Linux build is less tested. macOS is supported by this fork (ad-hoc signed; not notarised).
 
 ## Contributing
 

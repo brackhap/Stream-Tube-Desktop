@@ -41,6 +41,8 @@ pub struct Settings {
     pub default_quality: u32,
     pub codec_pref: String,
     pub default_speed: f64,
+    /// how much the + / - keys (and Shift+wheel over the video) step the speed
+    pub speed_step: f64,
     pub remember_speed_per_channel: bool,
     /// start the next video at the speed last picked
     pub remember_speed: bool,
@@ -203,6 +205,7 @@ impl Default for Settings {
             default_quality: 1080,
             codec_pref: "vp9".into(),
             default_speed: 1.0,
+            speed_step: 0.25,
             remember_speed_per_channel: true,
             remember_speed: true,
             last_speed: None,
@@ -387,6 +390,11 @@ fn normalize_settings(s: &mut Settings) {
     if let Some(sp) = &mut s.last_speed {
         *sp = sp.clamp(0.1, 5.0);
     }
+    s.speed_step = if s.speed_step.is_finite() && s.speed_step > 0.0 {
+        s.speed_step.clamp(0.01, 2.0)
+    } else {
+        0.25
+    };
 }
 
 pub fn settings_snapshot() -> Arc<Settings> {
