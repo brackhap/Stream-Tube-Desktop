@@ -512,6 +512,7 @@ impl Render for PlayerView {
         let video = pl.video.clone();
         let mpv = pl.mpv();
         let vsize = pl.video_size;
+        let cur_speed = pl.speed;
         let show = self.controls_visible(paused) || mini && self.hovering;
         // like youtube.com, captions move up over the controls while they show
         // and back down when they hide
@@ -1172,6 +1173,25 @@ impl Render for PlayerView {
                 }
             }
             root = root.child(self.render_controls(time, duration, ui, window, cx));
+        }
+        // youtube-speed-control's << speed >> panel, at the video's top-right like the
+        // extension's. Shown with the controls, and kept while the speed isn't 1x so a
+        // slowed-down video always shows it. Settings -> Player -> Speed control panel
+        // turns it (and Shift+wheel) off.
+        if !mini
+            && !self.pip
+            && !ui.shorts
+            && settings.speed_panel_enabled
+            && (show || (cur_speed - 1.0).abs() > 0.001)
+        {
+            root = root.child(
+                div()
+                    .id("speed-panel-layer")
+                    .absolute()
+                    .top_3()
+                    .right_3()
+                    .child(self.speed_panel(cur_speed, cx)),
+            );
         }
         if let Some(m) = self.menu {
             root = root.child(self.render_menu(m, cx));
@@ -1968,9 +1988,14 @@ impl PlayerView {
             .gap(px(2.))
             .px_1()
             .rounded_full()
-            .bg(hsla(0., 0., 0., 0.5))
+            .bg(hsla(0., 0., 0., 0.55))
+            .border_1()
+            .border_color(hsla(0., 0., 1., 0.2))
             .text_color(white())
             .text_xs()
+            // keep presses on the pill from reaching the click-to-pause layer
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_click(|_, _, cx| cx.stop_propagation())
             .child(
                 btn("sp-dec", "−".into()).on_click(cx.listener(move |_, _, _, cx| {
                     dec.update(cx, |p, cx| p.step_speed_with_feedback(false, cx));
@@ -2903,19 +2928,6 @@ impl PlayerView {
                 linear_color_stop(hsla(0., 0., 0., 0.), 1.),
             ))
             .children(preview)
-            // youtube-speed-control's << speed >> panel, over the video above the seek
-            // bar. Settings -> Player -> Speed control panel turns it (and Shift+wheel) off.
-            .when(
-                !self.mini && !self.pip && !ui.shorts && st.speed_panel_enabled,
-                |d| {
-                    d.child(
-                        div()
-                            .flex()
-                            .justify_end()
-                            .child(self.speed_panel(pl.speed, cx)),
-                    )
-                },
-            )
             .child(
                 div()
                     .id("seek-wrap")
@@ -3436,6 +3448,21 @@ impl PlayerView {
                             ),
                     );
                 }
+                // the on-video << speed >> panel and Shift+wheel, on or off here too
+                let panel_on = store::settings_snapshot().speed_panel_enabled;
+                panel = panel.child(
+                    row(
+                        "s-panel".into(),
+                        None,
+                        translate("Speed control panel").into(),
+                        Some(translate(if panel_on { "On" } else { "Off" }).into()),
+                        false,
+                    )
+                    .on_click(cx.listener(|t, _, _, cx| {
+                        store::update_settings(|s| s.speed_panel_enabled = !s.speed_panel_enabled);
+                        cx.notify();
+                    })),
+                );
             }
             Menu::Captions => {
                 let cur = pl.caption;
