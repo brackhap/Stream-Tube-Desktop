@@ -377,7 +377,7 @@ impl PlayerView {
     /// Shift+mouse wheel over the video steps the speed (youtube-speed-control):
     /// wheel down slower, wheel up faster, by the configured speed step.
     fn on_wheel_speed(&mut self, ev: &ScrollEvent, _window: &mut Window, cx: &mut Context<Self>) {
-        if !ev.modifiers.shift {
+        if !ev.modifiers.shift || !store::settings_snapshot().speed_panel_enabled {
             return;
         }
         let d = ev.delta.pixel_delta(px(24.));
@@ -2501,6 +2501,7 @@ impl PlayerView {
                             })),
                     );
                 }
+                if store::settings_snapshot().speed_panel_enabled {
                 panel = panel.child(
                     div()
                         .flex()
@@ -2512,6 +2513,7 @@ impl PlayerView {
                         .child(div().id("s-reset").px_2().py_1().rounded_md().cursor_pointer().text_color(white()).text_sm().child(format!("{:.2}x", cur)).on_click(cx.listener(|t, _, _, cx| t.player.update(cx, |p, cx| { p.set_speed(1.0); cx.notify() }))))
                         .child(div().id("s-inc").px_3().py_1().rounded_md().bg(hsla(0., 0., 1., 0.15)).cursor_pointer().text_color(white()).child(format!("+ {step_label}")).on_click(cx.listener(move |t, _, _, cx| t.player.update(cx, |p, cx| { let s = p.speed; p.set_speed(s + step); cx.notify() })))),
                 );
+                }
             }
             Menu::Captions => {
                 let cur = pl.caption;

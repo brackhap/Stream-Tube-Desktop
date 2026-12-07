@@ -43,6 +43,9 @@ pub struct Settings {
     pub default_speed: f64,
     /// how much the + / - keys (and Shift+wheel over the video) step the speed
     pub speed_step: f64,
+    /// youtube-speed-control extras: Shift+wheel over the video and the step/reset
+    /// row in the player's speed menu
+    pub speed_panel_enabled: bool,
     pub remember_speed_per_channel: bool,
     /// start the next video at the speed last picked
     pub remember_speed: bool,
@@ -206,6 +209,7 @@ impl Default for Settings {
             codec_pref: "vp9".into(),
             default_speed: 1.0,
             speed_step: 0.25,
+            speed_panel_enabled: true,
             remember_speed_per_channel: true,
             remember_speed: true,
             last_speed: None,

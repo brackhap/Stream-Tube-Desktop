@@ -307,6 +307,15 @@ mod audio_filter_tests {
         let custom: crate::store::Settings = serde_json::from_str(r#"{"speed_step":0.5}"#).unwrap();
         assert_eq!(custom.speed_step, 0.5);
     }
+
+    #[test]
+    fn speed_panel_defaults_enabled_and_survives_old_settings() {
+        assert!(crate::store::Settings::default().speed_panel_enabled);
+        let old: crate::store::Settings = serde_json::from_str(r#"{"theme":"light"}"#).unwrap();
+        assert!(old.speed_panel_enabled);
+        let off: crate::store::Settings = serde_json::from_str(r#"{"speed_panel_enabled":false}"#).unwrap();
+        assert!(!off.speed_panel_enabled);
+    }
 }
 
 impl Player {

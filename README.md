@@ -76,7 +76,7 @@ goes through libmpv, so it starts fast and scrolls smoothly even with big feeds.
 - Live streams with live chat (Top chat or every message), and chatting when signed in
 - Shorts in a vertical player that moves to the next one by itself, or open them in the regular player. Shorts comments work like a video's: replies open as threads, and you can like, reply and post comments there too
 - Hold Space or press and hold the main video to play at 2x
-- Press `+` / `-` or `>` / `<` to step the playback speed (0.25x by default; change the step in *Settings → Player → Speed step*), or **Shift+mouse wheel** over the video. Clicking the current speed in the gear menu resets it to 1x
+- Press `+` / `-` or `>` / `<` to step the playback speed (0.25x by default; change the step in *Settings → Player → Speed step*), or **Shift+mouse wheel** over the video. Clicking the current speed in the gear menu resets it to 1x (the panel and Shift+wheel can be turned off in *Settings → Player → Speed control panel*)
 - *Normalize volume* in *Settings → Player* turns loud videos down to YouTube's level, like youtube.com's loudness normalization (it works with the equalizer)
 - Hover previews: rest the pointer on a thumbnail and it plays inside it, muted, with a seek bar to skip around
 - Most replayed graph with "jump ahead", ambient glow around the player (on or off from the player's gear menu), force original audio instead of auto-dubbing
