@@ -2,6 +2,11 @@
 
 Fork of **Stream Tube** (Rust + GPUI, libmpv) ported to **macOS (Apple Silicon + Intel)**.
 
+Status: tracks upstream **v1.0.6** (desktop 1.0.6 / Android 1.2.2). Adds the
+configurable speed step + Shift+wheel speed control inspired by
+[youtube-speed-control](https://github.com/Toxblh/youtube-speed-control), plus
+Morocco (`MA`) in the region list.
+
 The upstream code at 1.0.2 already compiled on macOS (cargo check); GPUI ships a native
 AppKit + Metal backend, the mpv binding is software-rendering and already had a
 cfg(target_os = "macos") branch, and there was a objc2 macOS dependency. The port therefore

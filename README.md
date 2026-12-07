@@ -5,14 +5,14 @@
 <h1 align="center">Stream Tube</h1>
 
 <p align="center">
-  A native YouTube client for Windows, Linux, and Android.<br>
+  A native YouTube client for Windows, Linux, macOS, and Android.<br>
   No browser, no ads, no tracking. SponsorBlock, DeArrow and Return YouTube Dislike built in.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20Android-0078D6" alt="Windows, Linux, and Android">
-  <img src="https://img.shields.io/github/v/release/Avaneesh-Inamdar/Stream-Tube-Desktop?include_prereleases&sort=semver&label=release" alt="Latest release">
-  <a href="https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/releases"><img src="https://img.shields.io/github/downloads/Avaneesh-Inamdar/Stream-Tube-Desktop/total?label=downloads&color=FF0033&cacheSeconds=3600" alt="Total downloads"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Android-0078D6" alt="Windows, Linux, macOS, and Android">
+  <img src="https://img.shields.io/github/v/release/brackhap/Stream-Tube-Desktop?include_prereleases&sort=semver&label=release" alt="Latest release">
+  <a href="https://github.com/brackhap/Stream-Tube-Desktop/releases"><img src="https://img.shields.io/github/downloads/brackhap/Stream-Tube-Desktop/total?label=downloads&color=FF0033&cacheSeconds=3600" alt="Total downloads"></a>
   <img src="https://img.shields.io/badge/built%20with-Rust%20%26%20Kotlin-B7410E" alt="Rust and Kotlin">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license">
 </p>
@@ -21,7 +21,7 @@
 
 <p align="center">
   The same ad-free, private YouTube experience on your phone, with your Home, subscriptions and history synced from your Google account.<br>
-  <a href="https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/releases/tag/android-v1.2.0"><b>Download StreamTube-Android-1.2.0.apk</b></a> · <a href="#stream-tube-for-android">See what it can do</a>
+  <a href="https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/releases/tag/v1.0.6"><b>Download StreamTube-Android-1.2.2.apk</b></a> · <a href="#stream-tube-for-android">See what it can do</a>
 </p>
 
 <p align="center">
@@ -62,11 +62,13 @@ goes through libmpv, so it starts fast and scrolls smoothly even with big feeds.
 - A chapters panel beside the player, like youtube.com: click the chapter name in the player bar (or *View all* under the description) to list every chapter with its thumbnail, follow the one playing, and jump to any of them
 - Timestamps in descriptions and comments seek the video and bring the player back into view
 - Resumes where you left off, remembers your last quality, autoplays the next video or loops, and plays whole playlists as a queue
+- *Remove watched* in the queue, and *Remove watched videos* on a playlist, drop the videos you've watched to the end
 - Turn on *Original video titles* in Settings to show the creator's title when opening a video.
 - Hover over the video to step through available resolutions or adjust playback speed in 0.5× increments. Click the speed to reset it to 1×.
 - The picture-in-picture button opens the draggable in-app miniplayer or a floating window above other apps. Choose the mode in *Settings → Player*. Theater mode and fullscreen are also available, and the app remembers your theater setting.
-- Keeps playing when minimized, or pauses and resumes when you come back. On Windows, active video playback keeps the display awake.
+- Keeps playing when minimized, or pauses and resumes when you come back. On Windows and macOS, active video playback keeps the display awake.
 - Windows media controls can pause playback, resume it and move through the video queue.
+- On macOS, the current video appears in the system media controls (Control Center, the lock screen and the media keys) with its thumbnail, position and play/pause, next/previous and scrub controls.
 - Music: signed in, *Explore → Music* shows YouTube's music picks for your account, and each song plays on as its mix. Music mode, offered when a mix starts or from the player's note button, works like YouTube Music: a player bar along the bottom of every page and a *Now playing* view with the cover art or the video beside what plays next. The player bar has a volume slider, and the mouse wheel over the bar changes the volume.
 - On Windows, *Settings → General → Minimize to tray* keeps Stream Tube in the notification area when you minimize or close the window. Use the tray icon to reopen or quit the app.
 - Start *Cast over LAN* in Settings and open the temporary link on a phone on the same trusted network. If the desktop has more than one local address, choose the one on your phone's network. Paste a YouTube video link to play it on the desktop.
@@ -75,6 +77,7 @@ goes through libmpv, so it starts fast and scrolls smoothly even with big feeds.
 - Shorts in a vertical player that moves to the next one by itself, or open them in the regular player. Shorts comments work like a video's: replies open as threads, and you can like, reply and post comments there too
 - Hold Space or press and hold the main video to play at 2x
 - Press `+` / `-` or `>` / `<` to step the playback speed (0.25x by default; change the step in *Settings → Player → Speed step*), or **Shift+mouse wheel** over the video. Clicking the current speed in the gear menu resets it to 1x
+- *Normalize volume* in *Settings → Player* turns loud videos down to YouTube's level, like youtube.com's loudness normalization (it works with the equalizer)
 - Hover previews: rest the pointer on a thumbnail and it plays inside it, muted, with a seek bar to skip around
 - Most replayed graph with "jump ahead", ambient glow around the player (on or off from the player's gear menu), force original audio instead of auto-dubbing
 - Aspect ratio controls for ultrawide screens, like the Ultrawidify extension: *Auto* finds a film's black bars and crops them away so it fills a 21:9 or 32:9 monitor, or pick 21:9, 18:9 or 32:9, *Zoom to fill* or *Stretch*. Choose it from the player's gear menu or *Settings → Player*, or press *Z* to cycle
@@ -111,6 +114,7 @@ goes through libmpv, so it starts fast and scrolls smoothly even with big feeds.
 - Videos you watch in Stream Tube and the positions you stop at go back to your YouTube account through the same sign-in, so other devices resume where you left off. If you prefer, connect a browser session instead under *Settings → General → YouTube watch history*: sign in with a fresh browser profile (Chrome, Edge, Brave or Chromium) that is deleted afterwards, or load a `cookies.txt` file
 - Your YouTube watch history refreshes in the background and when you return to Stream Tube
 - History, watch later, favourites and playlists are stored in a local SQLite database, and you can pause or clear history at any time
+- *Incognito mode* (from the account menu) masks your signed-in account and browser session and pauses local history and search saving until you turn it off or restart the app; your stored sign-in is untouched
 - Import from YouTube Takeout, NewPipe, FreeTube or OPML. Export to NewPipe JSON, YouTube CSV, OPML or a full backup
 
 **Downloads**
@@ -130,8 +134,8 @@ goes through libmpv, so it starts fast and scrolls smoothly even with big feeds.
 - IPv4-only mode applies to new requests as soon as you change it. You can also choose a playback client (TV, visionOS, Android VR or yt-dlp).
 
 **Looks the way you like**
-- Dark, light or follow Windows
-- Seven accent colours used across the app, and the app icon changes colour to match, on the taskbar and on your desktop shortcuts too
+- Dark, light or follow your system
+- Seven accent colours used across the app, and the app icon changes colour to match (taskbar, Dock and desktop shortcuts)
 - Interface scaling, density, thumbnail corner style, grid columns, start page, language and region
 - English, Arabic, Azerbaijani, French, German, Japanese, Kazakh, Russian, Spanish (Latin America), Turkish, Ukrainian, Vietnamese, Simplified Chinese and Traditional Chinese in *Settings → General → App language*. YouTube has a separate language setting.
 - Smooth page, dialog and menu transitions, and mouse-wheel scrolling that glides instead of jumping
@@ -139,7 +143,7 @@ goes through libmpv, so it starts fast and scrolls smoothly even with big feeds.
 - Fits narrow windows like youtube.com: the sidebar shrinks to icons and then opens as a slide-over menu, and Home's category chips scroll sideways with arrow buttons. The sidebar remembers whether you left it open
 
 **Keeps itself up to date**
-- Checks for new releases at startup and installs them in one click, and can update yt-dlp for you. Every download is checked against its SHA-256 before it is used
+- Checks for new releases at startup and installs them in one click (on macOS it opens the release page), and can update yt-dlp for you. Every download is checked against its SHA-256 before it is used, and the downloaded installer can be deleted automatically once the update finishes
 
 ## Screenshots
 
@@ -167,11 +171,11 @@ goes through libmpv, so it starts fast and scrolls smoothly even with big feeds.
 
 ## Install
 
-Get the latest build from the [Releases page](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/releases).
+Get the latest Windows, Linux and Android builds from the [upstream Releases page](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/releases). macOS builds come from [this fork](https://github.com/brackhap/Stream-Tube-Desktop/releases) — build one yourself below.
 If something doesn't work, please [open an issue](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/issues).
 
 **Android 8.0 or newer**: download `StreamTube-Android-<version>.apk` from the
-[latest Android release](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/releases/tag/android-v1.2.0)
+[latest Android release](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/releases/tag/v1.0.6)
 and open it on your phone (allow installing from your browser or file manager when asked).
 The app updates itself after that. See [Stream Tube for Android](#stream-tube-for-android).
 
@@ -232,8 +236,9 @@ scripts/package-macos.sh --dmg   # -> dist/StreamTube.app, ad-hoc signed
 
 The app bundles `libmpv.2.dylib` in `Contents/Frameworks`; run `brew install mpv`
 and `cargo run --release` to run unbundled. Ad-hoc-signed builds aren't notarised, so
-macOS warns before opening; a Developer-ID + notarised build removes that. See
-[docs/MACOS_PORT.md](docs/MACOS_PORT.md). (Upstream also ships an unofficial
+macOS warns before opening; a Developer-ID + notarised build removes that. If macOS
+blocks the app, run `xattr -dr com.apple.quarantine /path/to/StreamTube.app` once.
+See [docs/MACOS_PORT.md](docs/MACOS_PORT.md). (Upstream also ships an unofficial
 community macOS branch.)
 
 Downloads above 360p need yt-dlp and FFmpeg. The app offers to fetch both the first
@@ -256,7 +261,7 @@ the installer's SHA-256 before running it.
 
 ## Stream Tube for Android
 
-The `Android/StreamTube-Android/` directory contains the native Android app (version `1.2.0`, Android 8.0+ / API 26+), built with **Kotlin**, **Jetpack Compose (Material 3 + Material You)**, **Media3 (ExoPlayer)**, **Room**, and **NewPipeExtractor**. Download the signed **`StreamTube-Android-1.2.0.apk`** from the [Releases](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/releases) page.
+The `Android/StreamTube-Android/` directory contains the native Android app (version `1.2.2`, Android 8.0+ / API 26+), built with **Kotlin**, **Jetpack Compose (Material 3 + Material You)**, **Media3 (ExoPlayer)**, **Room**, and **NewPipeExtractor**. Download the signed **`StreamTube-Android-1.2.2.apk`** from the [Releases](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/releases) page.
 
 <p align="center">
   <img src="docs/screenshots/android.png" alt="Stream Tube Android — Watch Player" width="260" />
@@ -295,13 +300,18 @@ You need:
 Then:
 
 ```powershell
-git clone https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop.git
+git clone https://github.com/brackhap/Stream-Tube-Desktop.git
 cd Stream-Tube-Desktop
 cargo build --release
 ```
 
 The executable ends up at `target\release\streamtube.exe`. To run it somewhere
 else, copy `libmpv-2.dll` next to it.
+
+On macOS (Apple Silicon or Intel), `brew install mpv` provides libmpv and then
+`cargo build --release` works the same way (the binary lands in
+`target/release/streamtube`). To assemble the app bundle — icon, bundled libmpv,
+ad-hoc codesigned, with an optional DMG — run `scripts/package-macos.sh --dmg`.
 
 To build the installer, install [Inno Setup 6](https://jrsoftware.org/isinfo.php) and run:
 
@@ -315,7 +325,8 @@ It lands in `dist\`. On Linux, install the packages listed in
 ## Where things are stored
 
 History and subscriptions go in `%APPDATA%\StreamTube\streamtube.db` on
-Windows and `~/.local/share/StreamTube/streamtube.db` on Linux. Settings (content
+Windows, `~/.local/share/StreamTube/streamtube.db` on Linux and
+`~/Library/Application Support/StreamTube/streamtube.db` on macOS. Settings (content
 filters, SponsorBlock choices and everything else) are kept in `settings.json` in the
 same folder, so they survive updates and signing out. If the database is ever
 damaged, it is rebuilt from what can still be read at the next start, and the
@@ -336,6 +347,8 @@ src/
   feed.rs    local subscription feed
   import.rs  Takeout / NewPipe / FreeTube / OPML import
   store.rs   SQLite storage
+  macos.rs   macOS integration: native menu bar, Homebrew PATH, idle inhibit
+  now_playing.rs  macOS Now Playing / media-key controls
 ```
 
 ## Known issues
@@ -357,6 +370,8 @@ Stream Tube leans on a lot of other people's work:
 [Return YouTube Dislike](https://returnyoutubedislike.com),
 [GPUI](https://www.gpui.rs), [FFmpeg](https://ffmpeg.org) and the annotation archive saved by
 [Archive Team](https://wiki.archiveteam.org/index.php/YouTube/Annotations).
+The configurable speed step and Shift+wheel speed control are inspired by
+[youtube-speed-control](https://github.com/Toxblh/youtube-speed-control).
 
 Thanks also to everyone who has sent fixes and features; each release's notes name
 who did what, and the full list is on the [contributors page](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/graphs/contributors).
