@@ -74,7 +74,7 @@ pub fn init_menu(main_window: AnyWindowHandle, cx: &mut App) {
     cx.on_action({
         let main_window = main_window;
         move |_: &Quit, cx| {
-            let _ = main_window.update(cx, |_, window, _| crate::save_window_bounds(window));
+            let _ = main_window.update(cx, |_, window, cx| crate::save_window_bounds(window, cx));
             crate::flush_watch_history(cx);
             cx.quit();
         }

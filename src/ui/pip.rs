@@ -15,24 +15,26 @@ pub struct PipView {
 }
 
 pub fn handle(cx: &App) -> Option<AnyWindowHandle> {
-    cx.try_global::<PipWindow>()
-        .and_then(|p| p.0.as_ref().map(|(handle, _)| *handle))
+    cx.try_global::<PipWindow>().and_then(|p| p.0.as_ref().map(|(handle, _)| *handle))
+}
+
+/// The main app window: any open window that isn't the picture-in-picture one.
+/// Works while the app is minimized, hidden to the tray or behind another app,
+/// when `cx.active_window()` is `None`.
+pub fn main_window(cx: &App) -> Option<AnyWindowHandle> {
+    let pip = handle(cx);
+    cx.windows().into_iter().find(|w| Some(*w) != pip)
 }
 
 pub(crate) fn owner(cx: &App) -> Option<Entity<Player>> {
-    cx.try_global::<PipWindow>()
-        .and_then(|p| p.0.as_ref().map(|(_, player)| player.clone()))
+    cx.try_global::<PipWindow>().and_then(|p| p.0.as_ref().map(|(_, player)| player.clone()))
 }
 
 pub fn open(cx: &mut App) {
     let active = player(cx);
     if let Some(h) = handle(cx) {
         if owner(cx).as_ref() == Some(&active) {
-            if h.update(cx, |_, window, _| window.activate_window())
-                .is_ok()
-            {
-                return;
-            }
+            if h.update(cx, |_, window, _| window.activate_window()).is_ok() { return; }
         } else {
             let _ = h.update(cx, |_, window, cx| close(window, cx));
         }
@@ -57,6 +59,8 @@ pub fn open(cx: &mut App) {
         window_min_size: Some(gpui_kit::size(px(256.), px(144.))),
         // never the active window on macOS (see focus), which GPUI otherwise limits to ~30 fps
         inactive_frame_interval: None,
+        // no 30 fps cap in the "power-saver" profile either (see main.rs)
+        low_power_frame_interval: None,
         ..Default::default()
     };
     let res = gpui_kit::open_window(opts, cx, |window, cx| {
@@ -68,11 +72,7 @@ pub fn open(cx: &mut App) {
         });
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
-        cx.new(|_| PipView {
-            view,
-            player: pl,
-            focus,
-        })
+        cx.new(|_| PipView { view, player: pl, focus })
     });
     match res {
         Ok((h, _)) => {
@@ -173,7 +173,7 @@ fn placeholder() -> impl IntoElement {
         .items_center()
         .justify_center()
         .gap_3()
-        .child(icon("picture-in-picture").size_8())
+        .child(icon("picture-in-picture").size_8().text_color(white()))
         .child(crate::i18n::t("Playing in picture-in-picture").to_string())
         .child(
             div()
@@ -218,27 +218,19 @@ impl PipView {
             match (key, m.shift) {
                 ("space", _) | ("k", false) => {
                     if !ev.is_held {
-                        pl.toggle_pause(cx);
+                        pl.toggle_pause_with_feedback(cx);
                     }
                 }
-                ("j", false) => pl.seek_by(-10.0),
-                ("l", false) => pl.seek_by(10.0),
-                ("left" | "right", _) => {
-                    let before = pl.time;
-                    pl.seek_by(if key == "left" { -step } else { step });
-                    pl.show_keyboard_feedback(KeyboardFeedback::Seek(pl.time - before), cx);
-                }
+                ("j", false) => pl.seek_by_with_feedback(-10.0, cx),
+                ("l", false) => pl.seek_by_with_feedback(10.0, cx),
+                ("left" | "right", _) => pl.seek_by_with_feedback(if key == "left" { -step } else { step }, cx),
                 ("up" | "down", _) => {
                     pl.set_volume(pl.volume + if key == "up" { 5.0 } else { -5.0 });
                     pl.show_keyboard_feedback(KeyboardFeedback::Volume(pl.volume), cx);
                 }
-                ("m", false) => pl.toggle_mute(),
+                ("m", false) => pl.toggle_mute_with_feedback(cx),
                 ("," | "." | "=", true) | ("<" | ">" | "-" | "+", _) => {
-                    pl.step_speed(matches!(key, "." | "=" | ">" | "+"));
-                    crate::ui::toast(
-                        cx,
-                        crate::i18n::tf!("Speed {0}x", format_args!("{:.2}", pl.speed)),
-                    );
+                    pl.step_speed_with_feedback(matches!(key, "." | "=" | ">" | "+"), cx);
                 }
                 _ => return false,
             }
@@ -252,16 +244,15 @@ impl PipView {
 }
 
 impl Render for PipView {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // the player's right-click menu opens here, at the pointer (#280)
+        let menu = crate::ui::app::menu_element(window, cx);
         div()
             .id("pip")
             .group("pip")
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::on_key))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, _, window, cx| window.focus(&this.focus, cx)),
-            )
+            .on_mouse_down(MouseButton::Left, cx.listener(|this, _, window, cx| window.focus(&this.focus, cx)))
             .relative()
             .size_full()
             .bg(black())
@@ -307,5 +298,6 @@ impl Render for PipView {
                             }),
                     ),
             )
+            .children(menu)
     }
 }
