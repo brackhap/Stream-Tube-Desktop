@@ -11,12 +11,16 @@ mod incognito;
 mod lan_cast;
 mod links;
 mod locale;
+#[cfg(target_os = "macos")]
+mod macos;
 #[cfg(windows)]
 mod media_controls;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 mod media_session;
 #[cfg(target_os = "linux")]
 mod mpris;
+#[cfg(target_os = "macos")]
+mod now_playing;
 mod perf;
 mod player;
 mod recommend;
@@ -39,10 +43,13 @@ fn saved_window_placement(cx: &App) -> (WindowBounds, Option<DisplayId>) {
         if w >= 640.0 && h >= 400.0 {
             let b = Bounds::new(point(px(f("x")), px(f("y"))), size(px(w), px(h)));
             let saved_display = v.get("display").and_then(|d| d.as_str());
-            let display = cx.displays().into_iter()
+            let display = cx
+                .displays()
+                .into_iter()
                 .filter(|d| d.bounds().intersects(&b))
                 .max_by_key(|d| {
-                    let matches_saved = saved_display.is_some_and(|saved| d.uuid().is_ok_and(|id| id.to_string() == saved));
+                    let matches_saved = saved_display
+                        .is_some_and(|saved| d.uuid().is_ok_and(|id| id.to_string() == saved));
                     (d.bounds().contains(&b.center()), matches_saved)
                 });
             if let Some(display) = display {
@@ -79,7 +86,10 @@ pub fn save_window_bounds(window: &Window, cx: &App) {
     if b.size.width <= px(0.) || b.size.height <= px(0.) {
         return;
     }
-    let display = window.display(cx).and_then(|d| d.uuid().ok()).map(|id| id.to_string());
+    let display = window
+        .display(cx)
+        .and_then(|d| d.uuid().ok())
+        .map(|id| id.to_string());
     let v = serde_json::json!({
         "x": f32::from(b.origin.x), "y": f32::from(b.origin.y),
         "w": f32::from(b.size.width), "h": f32::from(b.size.height),
@@ -101,7 +111,10 @@ pub(crate) fn flush_watch_history(cx: &mut App) {
     // The network worker does not depend on the UI thread. GPUI only allows
     // 200 ms for async quit handlers, so wait here with a bounded exit delay.
     if let Some(pending) = api::web::pending_reports() {
-        if pending.recv_timeout(std::time::Duration::from_secs(2)).is_err() {
+        if pending
+            .recv_timeout(std::time::Duration::from_secs(2))
+            .is_err()
+        {
             eprintln!("streamtube: YouTube watch reports did not finish before exit");
         }
     }
@@ -114,6 +127,14 @@ fn main() {
     unsafe {
         std::env::set_var("no_proxy", "127.0.0.1,localhost,::1");
         std::env::set_var("NO_PROXY", "127.0.0.1,localhost,::1");
+    }
+    // Finder/Dock launches get a minimal PATH; add Homebrew so spawned tools are found.
+    #[cfg(target_os = "macos")]
+    if let Some(path) = macos::path_with_homebrew() {
+        // SAFETY: set before any other thread starts
+        unsafe {
+            std::env::set_var("PATH", path);
+        }
     }
     perf::init();
     // one running app: a second launch (e.g. a clicked streamtube: link) hands over and
@@ -153,6 +174,9 @@ fn main() {
                 titlebar: Some(TitlebarOptions {
                     title: Some("Stream Tube".into()),
                     appears_transparent: true,
+                    // macOS: native traffic-lights; we draw no custom controls there.
+                    #[cfg(target_os = "macos")]
+                    traffic_light_position: Some(point(px(12.), px(13.))),
                     ..Default::default()
                 }),
                 window_min_size: Some(size(px(720.), px(480.))),
@@ -176,6 +200,12 @@ fn main() {
                 cx.new(|_| ui::app::Shell::new(app))
             })
             .expect("failed to open window");
+            #[cfg(target_os = "macos")]
+            if let Some(handle) = cx.windows().into_iter().next() {
+                macos::init_menu(handle, cx);
+            }
+            #[cfg(target_os = "macos")]
+            now_playing::init(cx);
             perf::mark("window open");
             ui::app_icon::apply(cx);
             links::register_scheme();

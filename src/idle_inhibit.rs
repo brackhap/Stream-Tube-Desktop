@@ -285,7 +285,11 @@ mod display {
 #[cfg(target_os = "linux")]
 fn apply(s: &mut IdleState) {
     let pip = if s.pip_playing { s.pip } else { None };
-    let main = if s.visible_main_playing() { s.main } else { None };
+    let main = if s.visible_main_playing() {
+        s.main
+    } else {
+        None
+    };
     let active = pip.or(main);
     let active = match active {
         Some(WindowTarget::Wayland(surface)) => surface,
